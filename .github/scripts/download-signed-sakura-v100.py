@@ -3,13 +3,15 @@ import hashlib
 import json
 import subprocess
 import sys
+import urllib.request
+import urllib.error
 from pathlib import Path
 
 REPO = "borizzzru-dot/Sakura-Post-City-Ride"
 RELEASE_ID = 503177630
 ASSET_ID = 968172364
 TAG = "v1.0.0"
-EXPECTED_DRAFT = True
+EXPECTED_DRAFT = False
 SOURCE = "2753bcb16fd0df68097013d504931a8e698abfe8"
 NAME = "Sakura-Post-City-Ride-v1.0.0.apk"
 EXPECTED_NAME = "Sakura-Post-City-Ride-v1.0.0.apk"
@@ -18,13 +20,12 @@ DIGEST = "cc990f8f17ecc919f93fe4aea1bbadc9a1f9d18c68871a7541e967d93a66a72a"
 
 
 def gh_json(path):
-    result = subprocess.run(["gh", "api", path], capture_output=True, text=True)
-    if result.returncode:
-        # No credential/response body or signed URL is emitted.
-        raise SystemExit("Read-only repository token cannot read required release metadata: "
-                         + ("HTTP 404 (draft hidden or missing)" if "404" in result.stderr else "request rejected"))
-    return json.loads(result.stdout)
-
+    # Stable public metadata is accessed anonymously: no token needed.
+    req = urllib.request.Request("https://api.github.com/"+path,
+                                     headers={"User-Agent":"Sakura-exact-release-test",
+                                              "Accept":"application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as response:
+        return json.load(response)
 
 def require(ok, error):
     if not ok:

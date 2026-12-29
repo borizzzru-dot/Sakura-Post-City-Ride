@@ -23,9 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Fetch exact owner-signed asset with read-only repository authorization
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Fetch exact public owner-signed asset
         run: |
           mkdir -p build/exact-signed
           python3 .github/scripts/download-signed-sakura-v100.py build/exact-signed
