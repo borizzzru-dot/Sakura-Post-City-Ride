@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends python3-pil
+          sudo apt-get install -y --no-install-recommends python3-pil tesseract-ocr tesseract-ocr-eng
           cli="$ANDROID_HOME/cmdline-tools/latest/bin"
           if [[ ! -x "$cli/sdkmanager" || ! -x "$cli/apkanalyzer" ]]; then
             for candidate in "$ANDROID_HOME"/cmdline-tools/*/bin; do
@@ -60,7 +60,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front none -camera-back none
+          emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-front none -camera-back none
           disable-animations: true
           script: /usr/bin/python3 .github/scripts/verify-signed-sakura-v100.py build/exact-signed/Sakura-Post-City-Ride-v1.0.0.apk --package ru.borizzzru.sakurapost --mode release --output build/exact-signed-evidence
       - name: Retain synthetic test screenshots and public verification metadata only

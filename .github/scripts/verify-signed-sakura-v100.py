@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import time
@@ -194,17 +195,45 @@ def main(args):
                 return image.crop((int(w*.27),int(h*.23),int(w*.73),int(h*.67))).resize((160,80))
             d = ImageStat.Stat(ImageChops.difference(crop(left),crop(right))).mean
             return sum(d)/3
-        touch(game, .93, .85, end=(.93, .85), ms=2200)
+        def speed_number(im):
+            w,h=im.size
+            c=im.convert("L").crop((int(w*.45),int(h*.89),int(w*.55),int(h*.935)))
+            c=c.point(lambda x:0 if x>145 else 255).resize((c.width*3,c.height*3))
+            b=BytesIO();c.save(b,format="PNG")
+            o=subprocess.run(["tesseract","stdin","stdout","--psm","7","-c","tessedit_char_whitelist=0123456789"],
+                             input=b.getvalue(),capture_output=True,timeout=10,check=True).stdout.decode().strip()
+            require(re.fullmatch(r"\d{1,2}",o) is not None, "Could not read actual speed HUD: "+o)
+            return int(o)
+        def heading(im):
+            w,h=im.size;pts=[]
+            # Actual teal courier arrow in the north-up minimap, not gold target.
+            for y in range(int(h*.108),int(h*.33)):
+                for x in range(int(w*.875),int(w*.99)):
+                    r,g,b=im.getpixel((x,y))
+                    if abs(r-101)<=25 and abs(g-217)<=25 and abs(b-194)<=25:
+                        pts.append((x,y))
+            require(len(pts)>=20, "Courier minimap marker not visible")
+            cx=sum(x for x,y in pts)/len(pts);cy=sum(y for x,y in pts)/len(pts)
+            xx=sum((x-cx)**2 for x,y in pts);yy=sum((y-cy)**2 for x,y in pts)
+            xy=sum((x-cx)*(y-cy) for x,y in pts)
+            return .5*math.atan2(2*xy,xx-yy)
+        speed_before=speed_number(game)
+        touch(game, .93, .85, end=(.93, .85), ms=3500)
         marker("SAKURA_QA_THROTTLE")
         moved = screenshot("03-after-throttle")
         throttle_delta = world_delta(game,moved)
-        require(throttle_delta > 2.0, f"No visible street movement after holding throttle ({throttle_delta:.2f})")
-        touch(moved, .10, .84, end=(.15, .84), ms=1200)
+        speed_after=speed_number(moved)
+        require(speed_after>speed_before, f"Speed HUD did not increase: {speed_before}→{speed_after}")
+        heading_before=heading(moved)
+        print(f"Actual speed HUD: {speed_before} → {speed_after} km/h")
+        touch(moved, .10, .84, end=(.15, .84), ms=3500)
         marker("SAKURA_QA_STEER")
         steered = screenshot("04-after-steer")
         steer_delta = world_delta(moved,steered)
-        require(steer_delta > 1.0, f"No visible street change after steering ({steer_delta:.2f})")
-        print(f"World-region pixel change: throttle={throttle_delta:.2f}; steer={steer_delta:.2f}")
+        heading_after=heading(steered)
+        heading_change=abs((heading_after-heading_before+math.pi/2)%math.pi-math.pi/2)
+        require(heading_change > .035, f"Minimap arrow heading did not respond to steering ({heading_change:.4f} rad)")
+        print(f"Actual minimap heading changed {heading_change:.3f} rad after steering; world-region pixel change throttle={throttle_delta:.2f}, steer={steer_delta:.2f}")
         require(alive(), "Game stopped after controls")
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         time.sleep(3)
@@ -227,7 +256,7 @@ def main(args):
                           "page_size":adb("shell","getconf","PAGESIZE").strip(),
                           "apk_sha256":h.hexdigest(),
                           "mode":args.mode,"real_touch_markers":args.mode=="qa",
-                          "screenshots":6, "world_delta_throttle":throttle_delta, "world_delta_steer":steer_delta,"hardware_gpu":False}, indent=2))
+                          "screenshots":6, "speed_before":speed_before,"speed_after":speed_after,"minimap_heading_change_rad":heading_change,"world_delta_throttle":throttle_delta,"world_delta_steer":steer_delta,"shader_link_errors":records.count("SceneShaderGLES3: Program linking failed"),"hardware_gpu":False}, indent=2))
     finally:
         try:
             (out / "logcat.txt").write_text(logs(), encoding="utf-8")
