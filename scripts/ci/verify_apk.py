@@ -29,7 +29,11 @@ def verify(args):
             "Missing APK or initial 300 MiB size budget exceeded")
     sdk = Path(os.environ["ANDROID_HOME"])
     tools = sdk / "build-tools" / "36.1.0"
-    analyzer = sdk / "cmdline-tools" / "latest" / "bin" / "apkanalyzer"
+    analyzer = Path(os.environ.get("SAKURA_APKANALYZER", str(sdk / "cmdline-tools" / "latest" / "bin" / "apkanalyzer")))
+    if not (analyzer.is_file() and os.access(analyzer, os.X_OK)):
+        candidates = sorted(sdk.glob("cmdline-tools/*/bin/apkanalyzer"))
+        analyzer = next((p for p in reversed(candidates) if p.is_file() and os.access(p, os.X_OK)), analyzer)
+    require(analyzer.is_file() and os.access(analyzer, os.X_OK), "Android apkanalyzer unavailable")
     if args.mode == "unsigned":
         # Fail unless the actual package contains no v1 signature records
         # and no v2/v3 signing block, and apksigner does not verify it.
