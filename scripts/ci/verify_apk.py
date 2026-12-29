@@ -124,8 +124,32 @@ def verify(args):
                 is_launcher or protected_profile_receiver(component),
                 "Unexpected exported component: " + str(component.attrib.get(ANDROID + "name")))
     require(len(launcher) == 1, "Expected exactly one launchable game activity")
-    orient = launcher[0].attrib.get(ANDROID + "screenOrientation", "")
-    require(orient in {"landscape", "sensorLandscape", "reverseLandscape", "0", "6", "8", "0x0", "0x6", "0x8"},
+    # Android activity aliases inherit activities' orientation. The alias
+    # itself cannot declare screenOrientation; resolve its exact target.
+    activity = launcher[0]
+    def canonical_name(name):
+        if name.startswith("."):
+            return args.package + name
+        return name if "." in name else args.package + "." + name
+    if activity.tag == "activity-alias":
+        target = activity.attrib.get(ANDROID + "targetActivity", "")
+        require(bool(target), "Launcher alias has no target activity")
+        matches = [a for a in app.findall("activity")
+                   if canonical_name(a.attrib.get(ANDROID + "name", "")) == canonical_name(target)]
+        require(len(matches) == 1, "Launcher alias target absent or ambiguous: " + target)
+        activity = matches[0]
+    orient = activity.attrib.get(ANDROID + "screenOrientation", "")
+    print("Launcher manifest orientation:", json.dumps({
+        "launcher": launcher[0].attrib.get(ANDROID + "name"),
+        "launcher_tag": launcher[0].tag,
+        "target": activity.attrib.get(ANDROID + "name"),
+        "orientation": orient,
+        "activities": [{"name": a.attrib.get(ANDROID + "name"),
+                        "orientation": a.attrib.get(ANDROID + "screenOrientation")}
+                       for a in app.findall("activity")]
+    }))
+    require(orient in {"landscape", "sensorLandscape", "reverseLandscape", "0", "6", "8", "0x0", "0x6", "0x8",
+                       "0x00000000", "0x00000006", "0x00000008"},
             "Expected a landscape launcher activity; got " + orient)
     with zipfile.ZipFile(apk) as archive, tempfile.TemporaryDirectory(prefix="sakura-elf-") as td:
         names = archive.namelist()
