@@ -1,0 +1,12 @@
+.godot/
+.import/
+build/
+dist/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.tmp
+*.log
+.DS_Store
+__pycache__/

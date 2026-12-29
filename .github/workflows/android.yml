@@ -39,7 +39,9 @@ jobs:
           test -f tests/smoke.gd && test -f tests/visual_smoke.gd
           timeout 300 godot --headless --editor --import --path . --quit 2>&1 | tee build/import.log
           timeout 180 godot --headless --path . --script tests/smoke.gd 2>&1 | tee build/game-smoke.log
-          ! grep -E 'SCRIPT ERROR:|Parse Error:' build/import.log build/game-smoke.log
+          timeout 120 godot --headless --path . --script tests/town_smoke.gd 2>&1 | tee build/town-smoke.log
+          timeout 120 godot --headless --path . --script tests/rider_art_smoke.gd 2>&1 | tee build/rider-art-smoke.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' build/import.log build/game-smoke.log build/town-smoke.log build/rider-art-smoke.log
       - name: Actual graphical smoke on Mesa/Xvfb
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
