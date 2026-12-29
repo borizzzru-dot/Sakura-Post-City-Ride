@@ -147,17 +147,19 @@ func _update_drive(delta: float) -> void:
 	turn_rate *= lerpf(1.0, 0.62, clampf((moving - 4.0) / 8.0, 0.0, 1.0))
 	if moving < 0.15:
 		turn_rate = 0.52
+	# Model faces +Z: its physical right is local -X. Chase camera looks
+	# along that heading, so right steering uses negative yaw (not +X).
 	var direction: float = -1.0 if speed < -0.1 else 1.0
-	rotation.y = wrapf(rotation.y + steering_input * turn_rate * direction * delta, -PI, PI)
+	rotation.y = wrapf(rotation.y - steering_input * turn_rate * direction * delta, -PI, PI)
 
 func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
 	var active_steer: float = steering_input if driving else 0.0
-	var lean: float = -active_steer * 0.17 * clampf(absf(speed) / 5.0, 0.0, 1.0)
+	var lean: float = active_steer * 0.17 * clampf(absf(speed) / 5.0, 0.0, 1.0)
 	visual.rotation.z = lerpf(visual.rotation.z, lean, 1.0 - exp(-8.0 * delta))
 	if front_steering != null:
-		front_steering.rotation.y = lerpf(front_steering.rotation.y, active_steer * 0.18, 1.0 - exp(-12.0 * delta))
+		front_steering.rotation.y = lerpf(front_steering.rotation.y, -active_steer * 0.18, 1.0 - exp(-12.0 * delta))
 	var spin: float = speed * delta / WHEEL_RADIUS
 	if front_wheel != null:
 		front_wheel.rotation.x = wrapf(front_wheel.rotation.x + spin, -PI, PI)

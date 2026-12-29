@@ -52,14 +52,32 @@ func _run() -> void:
 	Input.action_release("ride_accel")
 	check(game.rider.global_position.distance_to(at)>2.0, "accelerates through actual physics")
 	var yaw: float = game.rider.rotation.y
+	var screen_right: Vector3 = game.rig.camera.global_basis.x.normalized()
+	var before_turn: Vector3 = game.rider.global_position
 	Input.action_press("ride_right")
 	await frames(20)
 	Input.action_release("ride_right")
-	check(absf(wrapf(game.rider.rotation.y-yaw,-PI,PI))>0.12, "steering changes heading")
+	check(wrapf(game.rider.rotation.y-yaw,-PI,PI)<-0.12,"right steering uses rider-right yaw")
+	check(game.rider.forward_vector().dot(screen_right)>0.12 and (game.rider.global_position-before_turn).dot(screen_right)>0.03,"right input moves visibly screen-right in real chase camera")
+	check(game.rider.visual.rotation.z>0.0 and game.rider.front_steering.rotation.y<0.0,"right visual lean and front wheel match actual turn")
 	Input.action_press("ride_brake")
 	await frames(80)
 	Input.action_release("ride_brake")
 	check(game.rider.actual_speed<0.3, "brake stops scooter")
+	game.reset_position()
+	await frames(4)
+	screen_right = game.rig.camera.global_basis.x.normalized()
+	var initial_heading: Vector3 = game.rider.forward_vector()
+	var first_target: Vector3 = game.session.current()["position"] - game.rider.global_position
+	check(first_target.dot(screen_right)<0.0 and game.hud.direction_angle<0.0,"arrow points screen-left toward actual first address")
+	var left_origin: Vector3 = game.rider.global_position
+	Input.action_press("ride_accel")
+	Input.action_press("ride_left")
+	await frames(35)
+	Input.action_release("ride_left")
+	Input.action_release("ride_accel")
+	check((game.rider.forward_vector()-initial_heading).dot(screen_right)<-0.1 and (game.rider.global_position-left_origin).dot(screen_right)<-0.02,"left input moves visibly screen-left")
+	game.reset_position()
 	var time: float = game.session.remaining
 	game.pause_ride()
 	await frames(8)
@@ -80,7 +98,7 @@ func _run() -> void:
 		Input.action_release("ride_left")
 		Input.action_release("ride_right")
 		if absf(error)>0.03:
-			Input.action_press("ride_right" if error>0 else "ride_left",clampf(absf(error)*2,0.0,1.0))
+			Input.action_press("ride_left" if error>0 else "ride_right",clampf(absf(error)*2,0.0,1.0))
 		if distance > 4.0 + game.rider.actual_speed*game.rider.actual_speed/22.0:
 			Input.action_release("ride_brake")
 			Input.action_press("ride_accel",0.70)

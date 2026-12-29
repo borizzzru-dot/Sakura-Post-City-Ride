@@ -324,7 +324,8 @@ func _update_hud() -> void:
 		return
 	var p: Vector3 = target["position"]
 	var relative: Vector3 = p - rider.global_position
-	var angle: float = wrapf(atan2(relative.x,relative.z)-rider.rotation.y,-PI,PI)
+	# Clockwise on the HUD is rider-right, local -X for our +Z model.
+	var angle: float = wrapf(rider.rotation.y-atan2(relative.x,relative.z),-PI,PI)
 	var distance: float = session.current_distance(rider.global_position)
 	var inside: bool = marker.contains_rider(rider)
 	hud.update_game(session.score,session.cursor,session.route.size(),session.remaining,str(target["name"]),distance,
