@@ -7,6 +7,7 @@ import subprocess
 import time
 from io import BytesIO
 from pathlib import Path
+from xml.etree import ElementTree as ET
 from PIL import Image, ImageChops, ImageStat
 
 
@@ -50,15 +51,98 @@ def main(args):
     def alive():
         return bool(adb("shell", "pidof", pkg).strip())
 
-    def screenshot(name):
+    def capture():
         raw = adb("exec-out", "screencap", "-p", binary=True)
-        im = Image.open(BytesIO(raw)).convert("RGB")
+        return Image.open(BytesIO(raw)).convert("RGB")
+
+    def screenshot(name, im=None):
+        im = capture() if im is None else im
         require(im.width >= 640 and im.height >= 360 and im.width > im.height,
                 f"Game not rendered in landscape: {im.size}")
         sample = im.resize((80, 45))
         require(max(ImageStat.Stat(sample).stddev) > 12, "Blank/uniform screenshot")
         im.save(out / f"{name}.png")
         return im
+
+    def dismiss_immersive_hint():
+        # Android's ordinary one-time fullscreen onboarding is not a security
+        # control. Dismiss only the exact observed system-owned "Got it".
+        try:
+            adb("shell", "uiautomator", "dump", "/sdcard/sakura-diagnostic-window.xml", timeout=18)
+            raw = adb("exec-out", "cat", "/sdcard/sakura-diagnostic-window.xml", timeout=8)
+            for node in ET.fromstring(raw).iter("node"):
+                if node.get("text") != "Got it" or node.get("package") not in {"com.android.systemui", "android"}:
+                    continue
+                bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+                if bounds:
+                    x1,y1,x2,y2=map(int,bounds.groups())
+                    adb("shell","input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                    print("Dismissed observed Android fullscreen tutorial")
+                    return True
+        except (subprocess.SubprocessError, ET.ParseError):
+            pass
+        return False
+
+    def menu_start(im):
+        # The actual Start button is a broad filled gold rectangle #ffd17c
+        # in the left menu, unlike the splash or world. Find a band of rows
+        # with broad gold coverage (text/icons alone do not qualify).
+        if im.width < 640 or im.height < 360 or im.width <= im.height:
+            return None
+        small = im.resize((320, 144))
+        pixels = small.load()
+        groups=[]
+        band=[]
+        for y in range(42,124):
+            cols=[x for x in range(8,134) if
+                  abs(pixels[x,y][0]-255)<=22 and abs(pixels[x,y][1]-209)<=24
+                  and abs(pixels[x,y][2]-124)<=24]
+            if len(cols)>=35:
+                band.append((y,cols))
+            elif band:
+                groups.append(band);band=[]
+        if band: groups.append(band)
+        matches=[g for g in groups if len(g)>=4 and len(g)<=20]
+        if not matches:
+            return None
+        group=max(matches,key=lambda g:sum(len(v) for _,v in g))
+        xs=[x for _,cols in group for x in cols]
+        return ((min(xs)+max(xs)+1)/640,(group[0][0]+group[-1][0]+1)/288)
+
+    def wait_for_menu(label):
+        started=time.monotonic()
+        next_hint=started
+        last=None
+        while time.monotonic()-started<150:
+            if not alive():
+                raise AssertionError("Game exited during actual menu startup")
+            try:
+                last=capture()
+                button=menu_start(last)
+                if button is not None:
+                    print(f"Detected actual gold Start UI at {button}; ready after {time.monotonic()-started:.1f}s")
+                    return screenshot(label,last),button
+            except (subprocess.SubprocessError, OSError):
+                pass
+            if time.monotonic()>=next_hint:
+                dismissed = dismiss_immersive_hint()
+                # Evidence from exact API36 attempt: system splash/tutorial
+                # panel RGB 238/237/244 and blue Got it RGB 71/93/146, with
+                # black dimmed Godot splash outside. If this exact layout is
+                # still present and UIAutomator could not access it, tap only
+                # the observed Got it location; no OS security dialog handling.
+                if not dismissed and last is not None and last.width>last.height:
+                    def near(x,y,rgb,tol=7):
+                        c=last.getpixel((round(x*last.width),round(y*last.height)))
+                        return max(abs(a-b) for a,b in zip(c,rgb))<=tol
+                    if all(near(x,y,(238,237,244)) for x,y in [(.30,.10),(.70,.10),(.30,.50)]) and all(near(x,y,(71,93,146)) for x,y in [(.69,.46),(.70,.43),(.73,.44)]) and all(near(x,y,(18,18,18)) for x,y in [(.15,.10),(.85,.10),(.50,.80)]):
+                        touch(last,.71,.46)
+                        print("Dismissed exact observed fullscreen onboarding layout")
+                next_hint=time.monotonic()+12
+            time.sleep(2)
+        if last is not None:
+            last.save(out/"startup-timeout.png")
+        raise AssertionError("Actual gold Start button not rendered before 150s timeout")
 
     def touch(im, x, y, end=None, ms=1000):
         xy = (str(round(im.width*x)), str(round(im.height*y)))
@@ -84,12 +168,20 @@ def main(args):
         adb("logcat", "-c")
         launch()
         marker("SAKURA_QA_MENU_READY")
-        time.sleep(4)
-        menu = screenshot("01-menu")
-        touch(menu, .20, .61)
+        menu,button=wait_for_menu("01-menu")
+        touch(menu,*button)
         marker("SAKURA_QA_START_RIDE")
-        time.sleep(4)
-        game = screenshot("02-ride")
+        game=None
+        end=time.monotonic()+45
+        while time.monotonic()<end:
+            time.sleep(2)
+            probe=capture()
+            if menu_start(probe) is None:
+                delta=ImageStat.Stat(ImageChops.difference(menu.resize((90,50)),probe.resize((90,50)))).mean
+                if sum(delta)/3 > 3:
+                    game=screenshot("02-ride",probe)
+                    break
+        require(game is not None, "Actual Start button did not transition to ride within 45s")
         diff = ImageStat.Stat(ImageChops.difference(menu.resize((90, 50)), game.resize((90, 50)))).mean
         require(sum(diff)/3 > 3, "No visible change after tapping actual Start menu")
         # Hold the real graphical throttle, then move the steering control.
@@ -122,8 +214,7 @@ def main(args):
         require(alive(), "Game stopped on lifecycle resume")
         adb("shell", "am", "force-stop", pkg)
         launch()
-        time.sleep(4)
-        screenshot("06-relaunch")
+        wait_for_menu("06-relaunch")
         require(alive(), "Game failed after process restart")
         records = logs()
         require("SAKURA_QA_" not in records, "Unexpected debug-only markers in signed release")
