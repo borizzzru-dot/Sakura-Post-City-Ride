@@ -59,6 +59,20 @@ jobs:
             build/Sakura-Post-QA.json
           if-no-files-found: error
           retention-days: 7
+      - name: Export production APK without a signing key (trusted main only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: bash scripts/ci/export_android.sh unsigned
+      - name: Retain unsigned production APK (NOT INSTALLABLE, owner signs separately)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-android-UNSIGNED-production-not-installable
+          path: |
+            build/Sakura-Post-City-Ride-UNSIGNED.apk
+            build/Sakura-Post-City-Ride-UNSIGNED.sha256
+            build/Sakura-Post-City-Ride-UNSIGNED.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Retain game test evidence (no signing keys)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

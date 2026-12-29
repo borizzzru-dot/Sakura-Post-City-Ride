@@ -30,10 +30,25 @@ def verify(args):
     sdk = Path(os.environ["ANDROID_HOME"])
     tools = sdk / "build-tools" / "36.1.0"
     analyzer = sdk / "cmdline-tools" / "latest" / "bin" / "apkanalyzer"
-    sig = run(str(tools / "apksigner"), "verify", "--verbose", "--print-certs", str(apk))
-    certs = re.findall(r"Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", sig)
-    require(len(certs) == 1, "Expected exactly one verified signing certificate")
-    cert = certs[0].lower()
+    if args.mode == "unsigned":
+        # Fail unless the actual package contains no v1 signature records
+        # and no v2/v3 signing block, and apksigner does not verify it.
+        with zipfile.ZipFile(apk) as raw:
+            require(not any(re.fullmatch(r"META-INF/[^/]+\.(RSA|DSA|EC|SF)", n, re.I)
+                            for n in raw.namelist()), "Unsigned APK unexpectedly has v1 signature records")
+            with apk.open("rb") as f:
+                require(raw.start_dir >= 16, "Invalid APK central directory")
+                f.seek(raw.start_dir - 16)
+                require(f.read(16) != b"APK Sig Block 42", "Unsigned APK unexpectedly signed")
+        result = subprocess.run([str(tools / "apksigner"), "verify", str(apk)],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        require(result.returncode != 0, "Unsigned APK unexpectedly verifies as signed")
+        cert = None
+    else:
+        sig = run(str(tools / "apksigner"), "verify", "--verbose", "--print-certs", str(apk))
+        certs = re.findall(r"Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", sig)
+        require(len(certs) == 1, "Expected exactly one verified signing certificate")
+        cert = certs[0].lower()
     if args.mode == "release":
         expected = os.environ.get("SAKURA_ANDROID_CERT_SHA256", "").lower()
         require(re.fullmatch(r"[0-9a-f]{64}", expected) and cert == expected,
@@ -118,7 +133,7 @@ def verify(args):
         "version_code": args.code, "target_sdk": args.target, "min_sdk": min_sdk,
         "debuggable": is_debug, "permissions": perms, "abis": abis,
         "alignment_16k": True, "source_commit": os.environ.get("GITHUB_SHA", ""),
-        "classification": "internal-qa-temporary-key" if args.mode == "qa" else "stable-owner-key",
+        "classification": {"qa": "internal-qa-temporary-key", "unsigned": "unsigned-not-installable", "release": "stable-owner-key"}[args.mode],
     }
     apk.with_suffix(".sha256").write_text(h.hexdigest() + "  " + apk.name + "\n")
     apk.with_suffix(".json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
@@ -128,7 +143,7 @@ def verify(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("apk")
-    parser.add_argument("--mode", required=True, choices=("qa", "release"))
+    parser.add_argument("--mode", required=True, choices=("qa", "unsigned", "release"))
     parser.add_argument("--package", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--code", required=True, type=int)

@@ -17,6 +17,21 @@ if [[ "$mode" == qa ]]; then
   export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
   export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
   flag=--export-debug
+elif [[ "$mode" == unsigned ]]; then
+  # Exporter configuration validation still expects at least one valid
+  # keystore. This throwaway QA key is not used to sign the production
+  # package (Android Unsigned explicitly sets package/signed=false).
+  unset GODOT_ANDROID_KEYSTORE_RELEASE_PATH GODOT_ANDROID_KEYSTORE_RELEASE_USER GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD
+  keytool -genkeypair -noprompt -keystore "$keydir/config-only-qa.p12" -storetype PKCS12 \
+    -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 \
+    -validity 730 -dname "CN=Sakura Unsigned Export Config" >/dev/null 2>&1
+  export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$keydir/config-only-qa.p12"
+  export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+  export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+  apk=build/Sakura-Post-City-Ride-UNSIGNED.apk
+  preset="Android Unsigned"
+  package=ru.borizzzru.sakurapost
+  flag=--export-release
 elif [[ "$mode" == release ]]; then
   # Production key may only be supplied by the trusted main dispatch job
   # or by a local owner-controlled release build; never generated here.
@@ -38,7 +53,7 @@ elif [[ "$mode" == release ]]; then
   package=ru.borizzzru.sakurapost
   flag=--export-release
 else
-  echo 'Usage: export_android.sh qa|release' >&2; exit 2
+  echo 'Usage: export_android.sh qa|unsigned|release' >&2; exit 2
 fi
 rm -f "$apk"
 # Do not upload release engine stderr/stdout as artifacts; the runner owns
@@ -54,4 +69,8 @@ if grep -Eq 'SCRIPT ERROR:|Parse Error:|Failed to export' "$log"; then
 fi
 [[ "$mode" == release ]] || cp "$log" build/godot-qa-export.log
 test -s "$apk"
+if [[ "$mode" == unsigned ]]; then
+  "$ANDROID_HOME/build-tools/36.1.0/zipalign" -P 16 -f 4 "$apk" "$keydir/aligned-unsigned.apk"
+  mv "$keydir/aligned-unsigned.apk" "$apk"
+fi
 python3 scripts/ci/verify_apk.py "$apk" --mode "$mode" --package "$package" --version 1.0.0 --code 1 --target 36

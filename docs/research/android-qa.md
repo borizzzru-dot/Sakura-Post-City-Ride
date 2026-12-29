@@ -6,8 +6,8 @@ Verified December 29, 2026: 46 distinct primary pages, opened and inspected (19 
 
 - Pin Godot **4.8-stable**, verify official editor and export template SHA-256. GDScript and Compatibility renderer for broad mobile GPU support; test Mobile Vulkan only after the base game is stable.
 - Official Android 4.8 toolchain: JDK17, SDK platform36, build-tools36.1.0, platform-tools, cmdline tools. NDK29.0.14206865/CMake3.22.1 only needed for custom native/Gradle template builds (not the official prebuilt APK template). Target SDK36; check minSdk actual. No Play publication is included.
-- Package `ru.borizzzru.sakurapost`, version 1.0.0/code1, landscape, native 64-bit ARM/x86. QA package `ru.borizzzru.sakurapost.qa` has an installable ephemeral debug signer, distinct app data; never distribute its debug key or treat it as stable. Stable release uses one owner-controlled PKCS12 key, RSA3072, alias `sakura-release`, identical key/store password, on trusted main workflow dispatch only.
-- Repository secrets: `SAKURA_ANDROID_KEYSTORE_B64`, `SAKURA_ANDROID_KEYSTORE_USER`, `SAKURA_ANDROID_KEYSTORE_PASSWORD`; repository variable `SAKURA_ANDROID_CERT_SHA256` is the 64 lowercase hex public cert fingerprint (no colons). Keep protected offline backup of keystore and password; don't print, commit, upload key or use temporary key for production. Configure dispatcher input signed_release=true only on trusted main. Build cannot sign with missing or mismatched key.
+- Package `ru.borizzzru.sakurapost`, version 1.0.0/code1, landscape, native 64-bit ARM/x86. QA package `ru.borizzzru.sakurapost.qa` has an installable ephemeral debug signer, distinct app data; never distribute its debug key or treat it as stable. Stable release uses one owner-controlled PKCS12 key, RSA3072, alias `sakura-release`, identical key/store password, via local trusted signing, or the optional trusted main workflow dispatch.
+- Repository secrets: `SAKURA_ANDROID_KEYSTORE_B64`, `SAKURA_ANDROID_KEYSTORE_USER`, `SAKURA_ANDROID_KEYSTORE_PASSWORD`; repository variable `SAKURA_ANDROID_CERT_SHA256` is the 64 lowercase hex public cert fingerprint (no colons). Keep protected offline backup of keystore and password; don't print, commit, upload key or use temporary key for production. For the optional secret-backed flow, configure dispatcher input signed_release=true only on trusted main. Local signing does not require repository secrets. Build cannot sign with missing or mismatched key.
 - Release artifact contains exact APK, SHA-256, cert/package/version/ABI metadata. The separate exact-byte emulator job verifies SHA and installs it; publish that artifact only after all jobs pass, not a rebuilt file. Do not claim an OS reputation verdict from a signature check, and avoid broad storage/camera/mic/location/contacts permissions. No automatic publishing or third-party asset uploads.
 - QA: script/headless catches logical bugs, real graphics/Xvfb checks rendering (not physical GPU), two API-level emulators exercise normal launcher/UI, visible screen, actual touch and lifecycle; exact stable signed file launch on emulator. Physical Android performance, thermals, true multi-touch, sound, install via Android system Package Installer, 16KB real device runtime and upgrade across future stable versions remain physical tests. 30 FPS sustainable floor, optional 60 only when measured, cap render scale, budget texture and draw calls; avoid transparent overdraw, save atomic versioned user:// data on milestone and background; release all touch state on cancel/pause. Use original/CC0 assets with recorded provenance and required notices.
 
@@ -67,3 +67,43 @@ Verified December 29, 2026: 46 distinct primary pages, opened and inspected (19 
 46. [Poly Haven license](https://polyhaven.com/license) — contributed original HDRIs/textures/models licensed CC0, attribution optional; record per-item license and optimize source size.
 
 Additional implementation cross-check (not included in the above 46-source count): [Godot Android export preset class reference](https://docs.godotengine.org/en/stable/classes/class_editorexportplatformandroid.html) and [4.8 official release](https://github.com/godotengine/godot/releases/tag/4.8-stable). 
+
+
+## Owner-local signing fallback (no signing credential in GitHub)
+
+Trusted `main` builds also export `Android Unsigned` with the production package, version, 64-bit ABIs, same project/resources and non-debug template; `package/signed=false`. The [4.8 exporter source](https://github.com/godotengine/godot/blob/4.8-stable/platform/android/export/export_plugin.cpp) passes this flag to the export helper. A short-lived configuration-only debug keystore satisfies Godot's editor config validation, but the unsigned production output is never signed with it. The workflow runs official zipalign before output verification. Its artifact is explicitly named `sakura-android-UNSIGNED-production-not-installable`; cert is null and unsigned verification requires no v1 signature entries, no APK signing block, and apksigner verification failure. **This file is not installable. Do not publish or send it as the user APK.**
+
+Wait for all QA jobs for the same trusted source commit to pass. Download that commit's artifact and verify the SHA-256 in its JSON/hash file, recording the source commit. On the owner-controlled machine, install official Android SDK [command-line tools](https://developer.android.com/studio) after reviewing applicable SDK license terms. Use [sdkmanager](https://developer.android.com/tools/sdkmanager) with `--sdk_root="$ANDROID_HOME" --install 'build-tools;36.1.0' 'cmdline-tools;latest'` to install official apksigner, zipalign and apkanalyzer. No need for Android Studio IDE or export templates on the signing computer.
+
+With the existing stable owner key (PKCS12, RSA3072, alias sakura-release) and same store/key password kept in a private mode-0600 file, use this procedure. Variables refer only to local file paths, not secret text. Never put password values into shell history, process arguments, commands, Git, issue text, screenshots, or artifacts. Keep the backup and access under owner control.
+
+```bash
+set -euo pipefail
+umask 077
+# e.g. SAKURA_LOCAL_KEYSTORE and SAKURA_LOCAL_PASSWORD_FILE point to
+# existing private files outside the repo; do not echo their contents.
+test -r "$SAKURA_LOCAL_KEYSTORE"
+test -r "$SAKURA_LOCAL_PASSWORD_FILE"
+test -n "$SAKURA_ANDROID_CERT_SHA256"  # public cert digest, 64 hex, no colons
+cd /path/to/verified/downloaded/artifact
+sha256sum -c Sakura-Post-City-Ride-UNSIGNED.sha256
+tools="$ANDROID_HOME/build-tools/36.1.0"
+"$tools/zipalign" -P 16 -f 4 Sakura-Post-City-Ride-UNSIGNED.apk aligned-unsigned.apk
+"$tools/apksigner" sign --ks "$SAKURA_LOCAL_KEYSTORE" --ks-type PKCS12 \
+    --ks-key-alias sakura-release \
+    --ks-pass "file:$SAKURA_LOCAL_PASSWORD_FILE" \
+    --key-pass "file:$SAKURA_LOCAL_PASSWORD_FILE" \
+    --out Sakura-Post-City-Ride-v1.0.0.apk aligned-unsigned.apk
+"$tools/apksigner" verify --verbose --print-certs Sakura-Post-City-Ride-v1.0.0.apk
+"$tools/zipalign" -c -P 16 4 Sakura-Post-City-Ride-v1.0.0.apk
+```
+
+Compare the **exact** printed signer SHA-256 to the previously pinned owner public certificate; only verified expected signer accepted. Before release use the repository verifier on the final signed APK, with its `release` mode, pinned certificate environment variable, correct package/version/target and source commit. Example from repo root (change file location to the verified artifact path):
+
+```bash
+export SAKURA_ANDROID_CERT_SHA256 GITHUB_SHA  # public expected cert digest and exact source SHA
+python3 scripts/ci/verify_apk.py /path/to/Sakura-Post-City-Ride-v1.0.0.apk \
+    --mode release --package ru.borizzzru.sakurapost --version 1.0.0 --code 1 --target 36
+```
+
+Never change ZIP contents after signing. Retain verifier JSON and final SHA-256 alongside the **signed** APK. Verify the actual final signed file on Android where available, or perform a separate exact published-byte diagnostic on a disposable emulator; QA debug APK verifies project behavior but does not itself prove release signing/install. If GitHub uploader uses a browser, upload only the verified APK/hash and public metadata, never the keystore/password/aligned unsigned intermediate. Use the ordinary Android package installer without disabling Play Protect.
