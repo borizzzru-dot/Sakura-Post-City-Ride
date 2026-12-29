@@ -23,6 +23,27 @@ def require(condition, explanation):
         raise SystemExit(explanation)
 
 
+def protected_profile_receiver(component):
+    # Official AndroidX ProfileInstaller is invoked by the system/shell for
+    # baseline-profile installation. DUMP is a privileged signature-level
+    # permission; the exception is never for a general exported receiver.
+    # Source: https://android.googlesource.com/platform/frameworks/support/+/refs/heads/androidx-main/profileinstaller/profileinstaller/src/main/AndroidManifest.xml
+    if (component.tag != "receiver" or component.attrib.get(ANDROID + "name") !=
+            "androidx.profileinstaller.ProfileInstallReceiver" or
+            component.attrib.get(ANDROID + "permission") != "android.permission.DUMP"):
+        return False
+    allowed = {"androidx.profileinstaller.action." + action for action in
+               ("INSTALL_PROFILE", "SKIP_FILE", "SAVE_PROFILE", "BENCHMARK_OPERATION")}
+    filters = component.findall("intent-filter")
+    if not filters:
+        return False
+    for f in filters:
+        actions = {a.attrib.get(ANDROID + "name") for a in f.findall("action")}
+        if not actions or not actions <= allowed or f.findall("data") or f.findall("category"):
+            return False
+    return True
+
+
 def verify(args):
     apk = Path(args.apk).resolve()
     require(apk.is_file() and 0 < apk.stat().st_size <= 300 * 1024 * 1024,
@@ -99,7 +120,8 @@ def verify(args):
             for f in component.findall("intent-filter"))
         if is_launcher:
             launcher.append(component)
-        require(component.attrib.get(ANDROID + "exported") != "true" or is_launcher,
+        require(component.attrib.get(ANDROID + "exported") not in {"true", "1"} or
+                is_launcher or protected_profile_receiver(component),
                 "Unexpected exported component: " + str(component.attrib.get(ANDROID + "name")))
     require(len(launcher) == 1, "Expected exactly one launchable game activity")
     orient = launcher[0].attrib.get(ANDROID + "screenOrientation", "")
