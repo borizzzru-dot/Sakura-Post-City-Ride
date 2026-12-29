@@ -55,12 +55,18 @@ func _ready() -> void:
 	# During gameplay the city uses the single directional sun.
 	portrait_fill = OmniLight3D.new()
 	portrait_fill.name = "PortraitFill"
-	portrait_fill.position = Vector3(1.15,2.2,2.1)
-	portrait_fill.light_energy = 1.15
+	portrait_fill.position = Vector3(0.65,2.05,1.6)
+	portrait_fill.light_energy = 2.2
 	portrait_fill.light_color = Color("#ffe7d3")
-	portrait_fill.omni_range = 5.0
+	portrait_fill.omni_range = 3.5
 	portrait_fill.omni_attenuation = 1.4
 	portrait_fill.shadow_enabled = false
+	# Illuminate the new detailed model rather than washing out the scooter or
+	# street. All camera/sun layers remain enabled; only this fill is selective.
+	portrait_fill.light_cull_mask = 2
+	if rider.rider_model != null:
+		for mesh in rider.rider_model.find_children("*","MeshInstance3D",true,false):
+			(mesh as MeshInstance3D).layers = 2
 	rider.add_child(portrait_fill)
 	rig = PostalCamera.new()
 	rig.name = "CameraRig"

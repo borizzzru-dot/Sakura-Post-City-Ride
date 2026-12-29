@@ -1,32 +1,26 @@
-# Sakura Post original rider — editable 3D source
+# Sakura Post rider — editable reference-adapted 3D source
 
-The fictional courier is a **24-year-old adult woman**, designed specifically for Sakura Post: City Ride. All geometry, character appearance, garment, helmet, satchel insignia, eye details, colors and animation were made from scratch in the included procedural Blender script. No external character meshes, fan art, copyrighted character likeness, textures, fonts or other third-party art were imported. Intended for the Sakura Post repository under the repository owner's applicable licensing; Blender itself is the tool used, not a dependency of the APK.
+The fictional courier is a **24-year-old adult woman**. Her auburn ponytail, bright blue eyes, tailored postal blue uniform with gold details, peaked cap, brown leather satchel, pleated skirt, opaque navy riding shorts, white gloves and knee socks, and dark loafers were designed from the user's supplied visual reference. The reference image itself is not included in the repository; no reference image pixels, third-party meshes, text, logo, weapons, textures or external character assets were imported. The original Sakura Post envelope/flower badge is unique to the game. Geometry, colors and animations were built from scratch in the included Blender script. Intended for the Sakura Post repository under the repository owner's applicable licensing; Blender is an authoring tool, not a runtime APK dependency.
 
 ## Runtime asset and reproduction
 
-- Runtime: `assets/characters/sakura_rider.glb` (binary glTF 2.0, 606,208 bytes).
-- Editable Blender scene: `art_source/characters/sakura_rider.blend` (Blender 4.3.2).
-- Complete mesh generator: `art_source/characters/build_rider.py`; deterministic generation command from repository root:
+- Runtime: `assets/characters/sakura_rider.glb` (binary glTF 2.0, 1,708,780 bytes).
+- Editable Blender file: `art_source/characters/sakura_rider.blend` (Blender 4.3.2).
+- Reproducible complete mesh generator:
 
   ```sh
   blender -b -t 6 --python art_source/characters/build_rider.py -- /tmp/sakura-rider-build
   ```
 
-  The output directory receives the binary GLB, `.blend` source, triangle stats and actual Cycles renders. Source is intentionally stored under `art_source/.gdignore` to avoid duplicate Godot import. Copy only the GLB into runtime assets. Photos in `docs/visuals/` are renders of the actual model, not concept imagery or generated marketing pictures.
+  The destination receives the binary GLB, `.blend`, triangle stats and actual Cycles renders. `art_source/.gdignore` prevents Godot from importing the Blender asset twice. Only GLB is needed at runtime; the preview images under `docs/visuals/` are actual model renders, not concept pictures.
 
-- Final SHA-256: `f5e10ef75fc06d1c6968ed7612fa5b201e0fb5f5369b92318a3256ad836bfa91`.
-- Mesh stats: **26,819 triangles**, 14,053 mesh vertices before exporter splits, 33 grouped mesh instances/surfaces, 26 palette materials. No runtime image textures; cheek color via vertex colors. This is a stylized near-camera hero, not a high-poly sculpt or 2D sprite. Standard glTF materials avoid expensive Forward+ dependencies.
-- Godot 4.8 official isolated import test verified 26,819 triangles, 33 mesh instances/surfaces, AABB min (-0.302169,-0.612,-0.177023) size (0.604308,1.409,0.82088), and one `RideIdle` animation (3.033s, two tracks). The two moving pivots are `HeadPivot` and `PonytailPivot` with small deliberate head-turn and hair-sway animation. No full skeletal walk rig: the sculpted avatar is in a seated scooter pose and the game controller handles root lean/turn; arms/feet stay at riding contact positions.
-- Coordinates: seat pivot (0,0,0), +Y up, +Z forward (meters). Place at scooter seat +0.94m. Hand centers around x ±0.25m, y +0.45m, z +0.60m local. Foot sole y about -0.612m (world 0.328m at the scooter seat), knees pulled back from fairing by 0.062m with smooth local shaping. Head shell top ~0.797m. The hero remains a three-dimensional model from any viewpoint.
-- Actual Android GPU performance has not been physically measured; the mobile rendering target and optimization recommendations are documented in `docs/research/art-modeling.md`.
-
-## Original aesthetic
-
-Mint open-face helmet with coral trim, chestnut asymmetric fringe and low ponytail, expressive sea-glass irises with layered highlights, gradual cheek tint, anatomically shaped nose/jaw, tailored ivory utility jacket with dark teal trousers, gloved grip, dark boots and a persimmon postal satchel. The character uses fully clothed adult proportions; the scooter helmet/chin strap is part of the design. The visual design is stylized rather than photorealistic and should remain consistent across game tiers.
+- GLB SHA-256: `a90fc7d551afacc1c0ff0259bfacbe29eea0059a1069fddc3d17e909a656e96c`.
+- **45,031 triangles**, 23,463 source vertices, seven mesh instances/surfaces, three shared standard material palettes (matte cloth/skin/hair, eyes/leather, gold fittings). No large image textures. Vertex colors preserve skin cheek tint, eye details, hair, fabric pleats and trim while batching by actual moving pivot. This is one visible stylized hero, not a flat image, and avoids expensive Forward+ material dependencies.
+- Official Godot 4.8 isolated import verified 45,031 triangles, 7 meshes/surfaces, all surfaces vertex-colored, 3 shared palette materials, bounds min (-0.302169,-0.612,-0.215268), size (0.604308,1.420049,0.859955). `RideIdle` plays for 3.033 seconds with two tracks (`HeadPivot` and `PonytailPivot`), and actual head transform changes during load-and-play regression. No full walk skeleton; the rider is mesh-articulated for riding, while gameplay handles root lean/turn. Hands/feet remain at riding contact positions.
+- Coordinates: seated pivot origin (0,0,0), +Y up and +Z forward (meters). Place at scooter seat y=0.94m. Hand centers x~±0.25m, y~0.45m, z~0.60m local. Foot sole y~-0.612m (world y0.328m). Knees pulled back from fairing by local shaping. Opaque safety shorts ensure coverage in every riding pose.
+- Android performance on the user's physical GPU remains unmeasured; research and mobile recommendations are in `docs/research/art-modeling.md`.
 
 ## Fit preview and smoke test
-
-`fit_preview.py` imports the exact rider and scooter GLBs into an independent Blender studio and renders front and side fit-checks at seat y=0.94. It reads the freshly generated rider GLB from the first directory and the current scooter GLB from the project in the second:
 
 ```sh
 blender -b -t 6 --python art_source/characters/fit_preview.py -- /tmp/sakura-rider-build "$PWD"
@@ -34,4 +28,4 @@ godot --headless --editor --import --path .
 godot --headless --path . --script tests/rider_art_smoke.gd
 ```
 
-Godot smoke validates triangle budget, dimensions, named idle animation and a real change in animated head pose. Exact final fit screenshots show hands at the grips, seated pelvis, raised soles meeting the deck and knees set back from the fairing.
+The fit tool imports actual rider and scooter GLBs and renders a seated front and side check. Godot smoke checks real imported mesh dimensions, actual triangle/surface budget, vertex colors, material palettes and named two-track animation with actual head movement. The game integration should additionally be smoke-tested from the real menu and ride entry points.
