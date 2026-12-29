@@ -1,0 +1,18 @@
+{
+  "meshes": 7,
+  "vertices": 23463,
+  "triangles": 45031,
+  "material_slots": 7,
+  "materials": [
+    "Postal palette \u2014 eyes and leather",
+    "Postal palette \u2014 gold fittings",
+    "Postal palette \u2014 matte cloth skin hair"
+  ],
+  "axis": "Godot +Y up, +Z forward",
+  "seat_origin": [
+    0,
+    0,
+    0
+  ],
+  "age": 24
+}

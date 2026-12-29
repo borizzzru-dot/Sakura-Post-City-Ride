@@ -1,0 +1,339 @@
+class_name SakuraGame
+extends Node3D
+## Owner of one local shift. Separate nodes own visuals, physics, signals,
+## navigation beacon, UI and save; no network, account, or external service.
+
+const TOWN_PATH: String = "res://scenes/town.tscn"
+var town: Node3D
+var rider: PostalScooter
+var rig: PostalCamera
+var marker: DeliveryTarget
+var hud: PostalHUD
+var sun: DirectionalLight3D
+var portrait_fill: OmniLight3D
+var environment: Environment
+var session := DeliverySession.new()
+var phase: String = "boot"
+var spawn_position: Vector3
+var spawn_yaw: float = 0.0
+var markers: Array[Node] = []
+var qa_throttle_logged: bool = false
+var qa_steer_logged: bool = false
+var pending_finish: bool = false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_register_actions()
+	_make_lighting()
+	var resource: Resource = load(TOWN_PATH) if ResourceLoader.exists(TOWN_PATH) else null
+	if resource == null or not resource is PackedScene:
+		push_error("Original town scene missing: " + TOWN_PATH)
+		return
+	town = (resource as PackedScene).instantiate() as Node3D
+	if town == null:
+		push_error("Town scene must have a Node3D root")
+		return
+	town.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(town)
+	var spawn: Node3D = get_tree().get_first_node_in_group("spawn_point") as Node3D
+	if spawn == null:
+		push_error("Town requires a safe spawn marker")
+		return
+	spawn_position = spawn.global_position + Vector3(0.0, 0.035, 0.0)
+	spawn_yaw = spawn.global_rotation.y
+	markers = get_tree().get_nodes_in_group("delivery_point")
+	if session.build_route(markers, spawn_position) < 6:
+		push_error("Town requires at least six valid unique delivery addresses")
+		return
+	rider = PostalScooter.new()
+	rider.name = "PlayerScooter"
+	rider.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(rider)
+	rider.set_start(spawn_position, spawn_yaw)
+	rider.reset_to_start()
+	# Small non-shadow-casting portrait fill only for the title composition.
+	# During gameplay the city uses the single directional sun.
+	portrait_fill = OmniLight3D.new()
+	portrait_fill.name = "PortraitFill"
+	portrait_fill.position = Vector3(0.65,2.05,1.6)
+	portrait_fill.light_energy = 2.2
+	portrait_fill.light_color = Color("#ffe7d3")
+	portrait_fill.omni_range = 3.5
+	portrait_fill.omni_attenuation = 1.4
+	portrait_fill.shadow_enabled = false
+	# Illuminate the new detailed model rather than washing out the scooter or
+	# street. All camera/sun layers remain enabled; only this fill is selective.
+	portrait_fill.light_cull_mask = 2
+	if rider.rider_model != null:
+		for mesh in rider.rider_model.find_children("*","MeshInstance3D",true,false):
+			(mesh as MeshInstance3D).layers = 2
+	rider.add_child(portrait_fill)
+	rig = PostalCamera.new()
+	rig.name = "CameraRig"
+	rig.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(rig)
+	rig.follow(rider)
+	marker = DeliveryTarget.new()
+	marker.name = "CurrentDelivery"
+	marker.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(marker)
+	var layer := CanvasLayer.new()
+	layer.name = "Interface"
+	layer.layer = 10
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	hud = PostalHUD.new()
+	hud.name = "CourierHUD"
+	layer.add_child(hud)
+	hud.start_requested.connect(start_ride)
+	hud.pause_requested.connect(pause_ride)
+	hud.resume_requested.connect(resume_ride)
+	hud.restart_requested.connect(start_ride)
+	hud.menu_requested.connect(return_menu)
+	hud.deliver_requested.connect(try_deliver)
+	hud.camera_requested.connect(rig.cycle_view)
+	hud.reset_requested.connect(reset_position)
+	hud.quality_requested.connect(_toggle_quality)
+	_apply_quality()
+	return_menu()
+	_qa("SAKURA_QA_MENU_READY")
+
+func _make_lighting() -> void:
+	environment = Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var material := PanoramaSkyMaterial.new()
+	material.panorama = load("res://assets/environment/morning_sky.png") as Texture2D
+	sky.sky_material = material
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#c5d9df")
+	environment.ambient_light_energy = 0.43
+	environment.fog_enabled = true
+	environment.fog_density = 0.0018
+	environment.fog_light_color = Color("#cbdedb")
+	environment.fog_sky_affect = 0.15
+	var world := WorldEnvironment.new()
+	world.name = "DaylightEnvironment"
+	world.environment = environment
+	add_child(world)
+	sun = DirectionalLight3D.new()
+	sun.name = "GoldenMorningSun"
+	sun.rotation_degrees = Vector3(-52.0,-38.0,0.0)
+	sun.light_color = Color("#ffe2b4")
+	sun.light_energy = 0.78
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 58.0
+	add_child(sun)
+
+func _register_actions() -> void:
+	var bindings := {
+		"ride_accel": [KEY_W, KEY_UP],
+		"ride_reverse": [KEY_S, KEY_DOWN],
+		"ride_left": [KEY_A, KEY_LEFT],
+		"ride_right": [KEY_D, KEY_RIGHT],
+		"ride_brake": [KEY_SPACE],
+		"ride_deliver": [KEY_E],
+		"ride_reset": [KEY_R],
+		"ride_camera": [KEY_V, KEY_C],
+		"ride_pause": [KEY_ESCAPE, KEY_P]
+	}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action,0.12)
+		for code in bindings[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = code
+			if not InputMap.action_has_event(action,event):
+				InputMap.action_add_event(action,event)
+
+func _qa(message: String) -> void:
+	if OS.is_debug_build():
+		print(message)
+
+func _apply_quality() -> void:
+	var high: bool = ScoreStore.quality == "high"
+	# Keep sharp UI at full resolution; only 3D render scale is reduced on
+	# ordinary mobile hardware. No heavy GI/temporal effects.
+	get_viewport().scaling_3d_scale = 1.0 if high or not OS.has_feature("android") else 0.82
+	get_viewport().msaa_3d = Viewport.MSAA_2X if high or not OS.has_feature("android") else Viewport.MSAA_DISABLED
+	sun.directional_shadow_max_distance = 72.0 if high else 55.0
+	sun.shadow_blur = 1.5 if high else 1.0
+	Engine.max_fps = 60 if high or not OS.has_feature("android") else 45
+	if hud != null:
+		hud.set_records(ScoreStore.best_score,ScoreStore.total_deliveries,ScoreStore.quality)
+
+func _toggle_quality() -> void:
+	var next: String = "high" if ScoreStore.quality == "balanced" else "balanced"
+	if not ScoreStore.set_quality(next):
+		hud.notify("Не удалось сохранить настройки")
+	_apply_quality()
+
+func return_menu() -> void:
+	if rider == null or hud == null:
+		return
+	get_tree().paused = false
+	phase = "menu"
+	portrait_fill.visible = true
+	session.active = false
+	pending_finish = false
+	rider.driving = false
+	rider.place_at(spawn_position + Vector3(0.0,0.0,9.0),spawn_yaw+PI)
+	marker.clear_target()
+	rig.set_view("hero")
+	rig.snap()
+	hud.set_records(ScoreStore.best_score,ScoreStore.total_deliveries,ScoreStore.quality)
+	hud.set_mode("menu")
+
+func start_ride() -> void:
+	if rider == null or hud == null:
+		return
+	get_tree().paused = false
+	phase = "playing"
+	portrait_fill.visible = false
+	pending_finish = false
+	qa_throttle_logged = false
+	qa_steer_logged = false
+	rider.reset_to_start()
+	rider.driving = true
+	hud.clear_touch()
+	session.build_route(markers,spawn_position)
+	if not session.begin():
+		return_menu()
+		return
+	marker.show_target(session.current())
+	rig.set_view("chase")
+	rig.snap()
+	hud.set_mode("playing")
+	hud.notify("Следуй к золотой метке • доставь письмо",3.0)
+	_update_hud()
+	_qa("SAKURA_QA_START_RIDE")
+
+func pause_ride() -> void:
+	if phase != "playing":
+		return
+	phase = "paused"
+	rider.driving = false
+	rider.stop_input()
+	rider.speed = 0.0
+	hud.clear_touch()
+	hud.set_mode("paused")
+	get_tree().paused = true
+
+func resume_ride() -> void:
+	if phase != "paused":
+		return
+	get_tree().paused = false
+	phase = "playing"
+	hud.clear_touch()
+	rider.stop_input()
+	rider.driving = true
+	hud.set_mode("playing")
+
+func reset_position() -> void:
+	if phase != "playing":
+		return
+	rider.reset_to_start()
+	hud.clear_touch()
+	rig.set_view("chase")
+	rig.snap()
+	hud.notify("Ты снова у почты. Письма сохранены.")
+	_update_hud()
+
+func _notification(what: int) -> void:
+	if OS.has_feature("android") and what == NOTIFICATION_APPLICATION_PAUSED and phase == "playing":
+		pause_ride()
+
+func try_deliver() -> bool:
+	if phase != "playing" or pending_finish:
+		return false
+	var target: Dictionary = session.current()
+	if target.is_empty():
+		return false
+	var eligible: bool = session.deliver(str(target["id"]),rider.global_position,rider.actual_speed,marker.contains_rider(rider))
+	if not eligible:
+		if session.current_distance(rider.global_position) > DeliverySession.RANGE_METERS:
+			hud.notify("Подъедь ближе к золотой метке")
+		else:
+			hud.notify("Останови скутер для вручения")
+		return false
+	hud.notify("+100 баллов • Письмо доставлено",2.4)
+	if session.is_complete():
+		pending_finish = true
+		marker.clear_target()
+		_finish_shift()
+	else:
+		marker.show_target(session.current())
+	_update_hud()
+	return true
+
+func _finish_shift() -> void:
+	if phase != "playing" or not session.active:
+		return
+	phase = "results"
+	var completed: bool = session.is_complete()
+	var points: int = session.finish()
+	var saved: bool = ScoreStore.record_shift(points,session.cursor,completed)
+	rider.driving = false
+	rider.stop_input()
+	marker.clear_target()
+	hud.clear_touch()
+	hud.set_results(points,session.cursor,session.route.size(),session.time_bonus,ScoreStore.best_score,saved)
+	hud.set_mode("results")
+	_qa("SAKURA_QA_SHIFT_END")
+
+func _process(delta: float) -> void:
+	if rider == null or hud == null:
+		return
+	if phase == "paused":
+		if Input.is_action_just_pressed("ride_pause"):
+			resume_ride()
+		return
+	if phase != "playing":
+		return
+	if Input.is_action_just_pressed("ride_pause"):
+		pause_ride()
+		return
+	if Input.is_action_just_pressed("ride_reset"):
+		reset_position()
+	if Input.is_action_just_pressed("ride_camera"):
+		rig.cycle_view()
+	var steer: float = clampf(hud.drive_steering()+Input.get_axis("ride_left","ride_right"),-1.0,1.0)
+	var throttle: float = clampf(hud.drive_throttle()+Input.get_axis("ride_reverse","ride_accel"),-1.0,1.0)
+	var brake: bool = hud.drive_brake() or Input.is_action_pressed("ride_brake")
+	rider.set_controls(steer,throttle,brake)
+	if not qa_throttle_logged and throttle > 0.2:
+		qa_throttle_logged = true
+		_qa("SAKURA_QA_THROTTLE")
+	if not qa_steer_logged and absf(steer) > 0.2:
+		qa_steer_logged = true
+		_qa("SAKURA_QA_STEER")
+	if Input.is_action_just_pressed("ride_deliver"):
+		try_deliver()
+	if phase != "playing":
+		return
+	session.tick(delta)
+	if session.remaining <= 0.0:
+		_finish_shift()
+		return
+	var pos: Vector3 = rider.global_position
+	if absf(pos.x) > 92.0 or absf(pos.z) > 112.0 or pos.y < -5.0:
+		reset_position()
+	_update_hud()
+
+func _update_hud() -> void:
+	if phase != "playing" or hud == null:
+		return
+	var target: Dictionary = session.current()
+	if target.is_empty():
+		return
+	var p: Vector3 = target["position"]
+	var relative: Vector3 = p - rider.global_position
+	# Clockwise on the HUD is rider-right, local -X for our +Z model.
+	var angle: float = wrapf(rider.rotation.y-atan2(relative.x,relative.z),-PI,PI)
+	var distance: float = session.current_distance(rider.global_position)
+	var inside: bool = marker.contains_rider(rider)
+	hud.update_game(session.score,session.cursor,session.route.size(),session.remaining,str(target["name"]),distance,
+		session.eligible(rider.global_position,rider.actual_speed,inside),distance<=DeliverySession.RANGE_METERS,
+		angle,rider.global_position,rider.rotation.y,rider.actual_speed*3.6,session.route,session.cursor)

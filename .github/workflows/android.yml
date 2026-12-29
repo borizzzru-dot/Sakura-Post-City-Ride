@@ -1,0 +1,207 @@
+name: Android APK and game QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      signed_release:
+        description: "Export stable signed APK (trusted main only; never publishes)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare desktop graphics test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri mesa-utils python3-pil
+      - name: Install exact Godot 4.8-stable and Android SDK tools
+        run: bash scripts/ci/setup_godot.sh
+      - name: Import and exercise deterministic game smoke
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          test -f tests/smoke.gd && test -f tests/visual_smoke.gd
+          timeout 300 godot --headless --editor --import --path . --quit 2>&1 | tee build/import.log
+          timeout 180 godot --headless --path . --script tests/smoke.gd 2>&1 | tee build/game-smoke.log
+          timeout 120 godot --headless --path . --script tests/town_smoke.gd 2>&1 | tee build/town-smoke.log
+          timeout 120 godot --headless --path . --script tests/rider_art_smoke.gd 2>&1 | tee build/rider-art-smoke.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' build/import.log build/game-smoke.log build/town-smoke.log build/rider-art-smoke.log
+      - name: Actual graphical smoke on Mesa/Xvfb
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          timeout 240 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script tests/visual_smoke.gd 2>&1 | tee build/visual-smoke.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' build/visual-smoke.log
+      - name: Build and verify installable internal QA APK
+        run: bash scripts/ci/export_android.sh qa
+      - name: Retain QA APK, digest and verification report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-android-qa
+          path: |
+            build/Sakura-Post-QA.apk
+            build/Sakura-Post-QA.sha256
+            build/Sakura-Post-QA.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Export production APK without a signing key (trusted main only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: bash scripts/ci/export_android.sh unsigned
+      - name: Retain unsigned production APK (NOT INSTALLABLE, owner signs separately)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-android-UNSIGNED-production-not-installable
+          path: |
+            build/Sakura-Post-City-Ride-UNSIGNED.apk
+            build/Sakura-Post-City-Ride-UNSIGNED.sha256
+            build/Sakura-Post-City-Ride-UNSIGNED.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain game test evidence (no signing keys)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-game-qa-evidence
+          path: |
+            build/*.log
+            build/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  emulator-qa:
+    needs: build-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sakura-android-qa
+          path: build
+      - name: Set up emulator test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+          sudo install -m 0644 /dev/null /etc/udev/rules.d/99-kvm4all.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, start and use real Android game controls
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front none -camera-back none
+          disable-animations: true
+          script: /usr/bin/python3 scripts/ci/android_smoke.py build/Sakura-Post-QA.apk --package ru.borizzzru.sakurapost.qa --mode qa --output build/emulator-qa
+      - name: Retain actual device screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-android-emulator-api${{ matrix.api }}
+          path: build/emulator-qa/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  signed-release-build:
+    if: github.event_name == 'workflow_dispatch' && inputs.signed_release && github.ref == 'refs/heads/main'
+    needs: [build-qa, emulator-qa]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install exact engine and Android build tools
+        run: bash scripts/ci/setup_godot.sh
+      - name: Import source with pinned engine
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          timeout 300 godot --headless --editor --import --path . --quit 2>&1 | tee build/import.log
+          ! grep -E 'SCRIPT ERROR:|Parse Error:' build/import.log
+      - name: Produce owner-signed release candidate
+        env:
+          SAKURA_ANDROID_KEYSTORE_B64: ${{ secrets.SAKURA_ANDROID_KEYSTORE_B64 }}
+          SAKURA_ANDROID_KEYSTORE_USER: ${{ secrets.SAKURA_ANDROID_KEYSTORE_USER }}
+          SAKURA_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SAKURA_ANDROID_KEYSTORE_PASSWORD }}
+          SAKURA_ANDROID_CERT_SHA256: ${{ vars.SAKURA_ANDROID_CERT_SHA256 }}
+        run: bash scripts/ci/export_android.sh release
+      - name: Retain exact signed binary only (never publish from secret-bearing job)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-signed-android-release-candidate
+          path: |
+            build/Sakura-Post-City-Ride.apk
+            build/Sakura-Post-City-Ride.sha256
+            build/Sakura-Post-City-Ride.json
+          if-no-files-found: error
+          retention-days: 14
+
+  signed-release-smoke:
+    needs: signed-release-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sakura-signed-android-release-candidate
+          path: build
+      - name: Set up exact binary install test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify exact candidate can run on Android
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front none -camera-back none
+          disable-animations: true
+          script: /usr/bin/python3 scripts/ci/android_smoke.py build/Sakura-Post-City-Ride.apk --package ru.borizzzru.sakurapost --mode release --output build/emulator-release
+      - name: Exact signed APK launch evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-signed-android-emulator-evidence
+          path: build/emulator-release/
+          if-no-files-found: ignore
+          retention-days: 14

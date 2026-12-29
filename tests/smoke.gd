@@ -1,0 +1,143 @@
+extends SceneTree
+## Actual scene, real physics, area overlap, HUD callbacks and isolated local save.
+var failed: bool = false
+var game: Node
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failed = true
+		push_error("SMOKE: " + message)
+
+func frames(n: int) -> void:
+	for i in range(n):
+		await physics_frame
+
+func touch(index: int, position: Vector2, pressed: bool, canceled: bool = false) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = position
+	event.pressed = pressed
+	event.canceled = canceled
+	root.push_input(event, true)
+
+func _run() -> void:
+	var store: Node = root.get_node("ScoreStore")
+	store.storage_path = "user://qa_sakura_progress_%s.json" % Time.get_ticks_usec()
+	store.load_progress()
+	game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	await frames(5)
+	check(game.phase == "menu", "menu opens")
+	check(game.rider.rider_model != null and game.rider.scooter_model != null, "real GLBs loaded")
+	check(game.markers.size() == 11, "eleven real destinations")
+	game.hud.menu_start_button.emit_signal("pressed")
+	await frames(3)
+	check(game.phase == "playing", "start button opens shift")
+	touch(1,game.hud.gas_center,true)
+	touch(2,game.hud.stick_center+Vector2(40,0),true)
+	await frames(4)
+	check(game.hud.drive_throttle()>0.8 and game.hud.drive_steering()>0.4,"real two-finger gas and steer coexist")
+	touch(1,game.hud.gas_center,false,true)
+	touch(2,game.hud.stick_center,false,true)
+	await frames(4)
+	check(is_zero_approx(game.hud.drive_throttle()) and is_zero_approx(game.hud.drive_steering()),"cancelled touches release controls")
+	game.reset_position()
+	check(not game.try_deliver(), "remote delivery rejected")
+	var at: Vector3 = game.rider.global_position
+	Input.action_press("ride_accel")
+	await frames(90)
+	Input.action_release("ride_accel")
+	check(game.rider.global_position.distance_to(at)>2.0, "accelerates through actual physics")
+	var yaw: float = game.rider.rotation.y
+	var screen_right: Vector3 = game.rig.camera.global_basis.x.normalized()
+	var before_turn: Vector3 = game.rider.global_position
+	Input.action_press("ride_right")
+	await frames(20)
+	Input.action_release("ride_right")
+	check(wrapf(game.rider.rotation.y-yaw,-PI,PI)<-0.12,"right steering uses rider-right yaw")
+	check(game.rider.forward_vector().dot(screen_right)>0.12 and (game.rider.global_position-before_turn).dot(screen_right)>0.03,"right input moves visibly screen-right in real chase camera")
+	check(game.rider.visual.rotation.z>0.0 and game.rider.front_steering.rotation.y<0.0,"right visual lean and front wheel match actual turn")
+	Input.action_press("ride_brake")
+	await frames(80)
+	Input.action_release("ride_brake")
+	check(game.rider.actual_speed<0.3, "brake stops scooter")
+	game.reset_position()
+	await frames(4)
+	screen_right = game.rig.camera.global_basis.x.normalized()
+	var initial_heading: Vector3 = game.rider.forward_vector()
+	var first_target: Vector3 = game.session.current()["position"] - game.rider.global_position
+	check(first_target.dot(screen_right)<0.0 and game.hud.direction_angle<0.0,"arrow points screen-left toward actual first address")
+	var left_origin: Vector3 = game.rider.global_position
+	Input.action_press("ride_accel")
+	Input.action_press("ride_left")
+	await frames(35)
+	Input.action_release("ride_left")
+	Input.action_release("ride_accel")
+	check((game.rider.forward_vector()-initial_heading).dot(screen_right)<-0.1 and (game.rider.global_position-left_origin).dot(screen_right)<-0.02,"left input moves visibly screen-left")
+	game.reset_position()
+	var time: float = game.session.remaining
+	game.pause_ride()
+	await frames(8)
+	check(game.phase=="paused" and is_equal_approx(game.session.remaining,time), "pause freezes mission timer")
+	game.resume_ride()
+	check(game.phase=="playing", "resume")
+	# Each subsequent address exercises actual colliders and HUD delivery
+	# callback; repositioning here is isolated test setup, not a gameplay shortcut.
+	game.reset_position()
+	var first: Dictionary = game.session.current()
+	var destination: Vector3 = first["position"]
+	# Drive from the real spawn on streets using the same keyboard actions as
+	# players, braking before the first address. No teleport for this delivery.
+	for i in range(480):
+		var offset: Vector3 = destination-game.rider.global_position
+		var distance: float = Vector2(offset.x,offset.z).length()
+		var error: float = wrapf(atan2(offset.x,offset.z)-game.rider.rotation.y,-PI,PI)
+		Input.action_release("ride_left")
+		Input.action_release("ride_right")
+		if absf(error)>0.03:
+			Input.action_press("ride_left" if error>0 else "ride_right",clampf(absf(error)*2,0.0,1.0))
+		if distance > 4.0 + game.rider.actual_speed*game.rider.actual_speed/22.0:
+			Input.action_release("ride_brake")
+			Input.action_press("ride_accel",0.70)
+		else:
+			Input.action_release("ride_accel")
+			Input.action_press("ride_brake")
+		await physics_frame
+		if game.marker.contains_rider(game.rider) and game.rider.actual_speed<0.8 and distance<=4.3:
+			break
+	for action in ["ride_accel","ride_left","ride_right","ride_brake"]:
+		Input.action_release(action)
+	check(game.marker.contains_rider(game.rider),"drive to first actual destination")
+	game.hud.deliver_requested.emit()
+	await frames(4)
+	check(game.session.cursor==1 and game.session.score==100,"first delivery from actual route")
+	for n in range(1,game.session.route.size()):
+		var target: Dictionary = game.session.current()
+		check(not target.is_empty(), "route target")
+		game.rider.place_at(target["position"] + Vector3(0,.04,0),0)
+		await frames(6)
+		check(game.marker.contains_rider(game.rider),"real target overlap")
+		game.hud.deliver_requested.emit()
+		await frames(3)
+		check(game.session.cursor==n+1,"delivery accepted exactly once")
+		check(not game.try_deliver(),"duplicate delivery rejected")
+	check(game.phase=="results" and game.session.score>=1100,"results and time bonus")
+	check(store.total_deliveries==11 and store.completed_shifts==1, "persistent shift totals")
+	store.load_progress()
+	check(store.total_deliveries==11 and store.best_score==game.session.score,"reload saved totals")
+	game.start_ride()
+	check(game.session.score==0 and game.session.cursor==0 and game.phase=="playing","fresh shift resets route")
+	game.return_menu()
+	check(game.phase=="menu","menu returns")
+	for suffix in ["",".tmp",".bak"]:
+		var path: String = store.storage_path + suffix
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	game.queue_free()
+	await process_frame
+	if not failed:
+		print("PASS: real scene, physics, steering, braking, pause/resume, 11 area deliveries, duplicate rejection, scoring, save, restart")
+	quit(1 if failed else 0)
