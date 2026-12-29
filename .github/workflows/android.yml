@@ -47,7 +47,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           set -euo pipefail
-          timeout 240 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --script tests/visual_smoke.gd 2>&1 | tee build/visual-smoke.log
+          timeout 240 xvfb-run -a -s '-screen 0 1280x720x24' godot --path . --rendering-method gl_compatibility --audio-driver Dummy --script tests/visual_smoke.gd 2>&1 | tee build/visual-smoke.log
           ! grep -E 'SCRIPT ERROR:|Parse Error:' build/visual-smoke.log
       - name: Build and verify installable internal QA APK
         run: bash scripts/ci/export_android.sh qa

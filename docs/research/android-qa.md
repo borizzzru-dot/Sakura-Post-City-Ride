@@ -107,3 +107,6 @@ python3 scripts/ci/verify_apk.py /path/to/Sakura-Post-City-Ride-v1.0.0.apk \
 ```
 
 Never change ZIP contents after signing. Retain verifier JSON and final SHA-256 alongside the **signed** APK. Verify the actual final signed file on Android where available, or perform a separate exact published-byte diagnostic on a disposable emulator; QA debug APK verifies project behavior but does not itself prove release signing/install. If GitHub uploader uses a browser, upload only the verified APK/hash and public metadata, never the keystore/password/aligned unsigned intermediate. Use the ordinary Android package installer without disabling Play Protect.
+
+### Prebuilt template target SDK
+The exact [Godot 4.8-stable Android build configuration](https://github.com/godotengine/godot/blob/4.8-stable/platform/android/java/app/config.gradle) sets target SDK 36, min SDK 24 and build-tools 36.1.0. Godot's prebuilt-template exporter rejects an explicit target SDK override when Gradle Build is disabled, so the preset keeps the override empty. The APK verifier still requires the emitted manifest's target SDK to be exactly 36.
