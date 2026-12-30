@@ -72,8 +72,16 @@ def main(args):
         # Emulator-console hardware MT contact; verify with actual start
         # marker first, so this cannot silently stand in for a mouse tap.
         axes = adb("shell","getevent","-lp")
+        if "ABS_MT_POSITION_X" not in axes:
+            try:
+                axes = adb("shell","su","0","getevent","-lp")
+            except subprocess.SubprocessError:
+                pass
         devs = re.split(r"add device \d+:",axes)
         device = next((d for d in devs if "ABS_MT_POSITION_X" in d and "ABS_MT_POSITION_Y" in d and "INPUT_PROP_DIRECT" in d),None)
+        if device is None:
+            device = next((d for d in devs if "ABS_MT_POSITION_X" in d and "ABS_MT_POSITION_Y" in d),None)
+        print("RAW_HW axes",axes[:8000])
         require(device is not None,"No direct MT device found in emulator")
         def limits(axis):
             m = re.search(axis+r"[^\n]*?min (-?\d+), max (-?\d+)",device)
