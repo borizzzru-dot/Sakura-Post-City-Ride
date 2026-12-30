@@ -68,4 +68,23 @@ func _run() -> void:
 		" collisions=",town.get_node("TownCollision").get_child_count())
 	for p: Node3D in points:
 		print(p.get_meta("delivery_id")," | ",p.get_meta("delivery_name")," | ",p.global_position)
+	# Finale is opt-in, visual only and safe to reapply on save load.
+	var collision_count := town.get_node("TownCollision").get_child_count()
+	var original_batches := batches.get_child_count()
+	town.set_celebration(false)
+	assert(not town.has_node("FestivalLanterns"),"Festival appeared before story completion")
+	town.set_celebration(true)
+	var festival := town.get_node("FestivalLanterns") as Node3D
+	assert(festival.visible and festival.get_child_count()>0)
+	var festival_batch_count := festival.get_child_count()
+	town.set_celebration(true)
+	assert(town.get_node("FestivalLanterns")==festival)
+	assert(festival.get_child_count()==festival_batch_count)
+	town.set_celebration(false)
+	assert(not festival.visible)
+	town.set_celebration(true)
+	assert(festival.visible)
+	assert(town.get_node("TownCollision").get_child_count()==collision_count)
+	assert(batches.get_child_count()==original_batches)
+	print("FESTIVAL_OK batches=",festival_batch_count)
 	quit(0)
