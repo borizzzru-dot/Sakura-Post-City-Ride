@@ -1,0 +1,34 @@
+name: Inspect previous emulator screenshot
+on:
+  push:
+    branches: [inspection/sakura-emulator-evidence]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sakura-android-emulator-api30
+          run-id: 52834757241
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Publish only screenshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          find evidence -name '*.png'
+          mkdir proof
+          cp evidence/*.png proof/
+          cd proof
+          git init
+          git config user.name "Sakura QA"
+          git config user.email "actions@github.invalid"
+          git add -- '*.png'
+          git commit -m "Actual Android API30 screenshots"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=Authorization: Basic $auth" push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/evidence/sakura-android-api30-debug"
