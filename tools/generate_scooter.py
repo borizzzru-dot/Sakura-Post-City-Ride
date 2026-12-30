@@ -1,4 +1,4 @@
-"""Original Sakura Post electric courier scooter, Blender 4.3+.
+"""Original Sakura Post unpowered kick scooter, Blender 4.3+.
 Coordinates supplied in Godot meters: X right, Y up, +Z forward.
 Run: blender -b -t 2 --python tools/generate_scooter.py
 """
@@ -120,76 +120,61 @@ def arch(name,center,radius,width,mat,parent,lo=-1.24,hi=1.24,thick=.024):
     return keep(o,name,mat,parent,True)
 
 root=empty("ScooterRoot",(0,0,0))
-front=empty("FrontSteer",(0,.31,.69),root)
-front_roll=empty("WheelFrontRoll",(0,.31,.69),front)
-rear_roll=empty("WheelRearRoll",(0,.31,-.65),root)
+front=empty("FrontSteer",(0,.13,.57),root)
+front_roll=empty("WheelFrontRoll",(0,.13,.57),front)
+rear_roll=empty("WheelRearRoll",(0,.13,-.55),root)
 def wheel(prefix,center,parent):
     x,y,z=center
-    torus(prefix+" tire",center,.245,.066,rubber,parent,1.20)
+    torus(prefix+" tire",center,.109,.021,rubber,parent,1.32)
     for sign in (-1,1):
-        torus(prefix+" sidewall",(sign*.052,y,z),.244,.015,rubber_edge,parent,.58)
-        torus(prefix+" ivory rim",(sign*.043,y,z),.19,.023,cream,parent,.75)
-    rod(prefix+" axle",(-.085,y,z),(.085,y,z),.068,chrome,parent)
-    rod(prefix+" disc",(-.080,y,z),(-.06,y,z),.116,chrome,parent)
-    for k in range(6):
-        a=k*pi/3
-        rod(prefix+" satin spoke "+str(k),(0,y+.051*cos(a),z+.051*sin(a)),(0,y+.176*cos(a),z+.176*sin(a)),.014,chrome,parent,12)
-    ell(prefix+" hub cap",(0,y,z),(.19,.145,.145),gold,parent)
-wheel("Front",(0,.31,.69),front_roll)
-wheel("Rear",(0,.31,-.65),rear_roll)
-arch("Front ivory fender",(0,.31,.69),.344,.235,cream,front)
-arch("Rear rose fender",(0,.31,-.65),.344,.255,rose,root)
-# Smooth retro scooter chassis, step-through deck and upholstery
-ell("Rear streamlined lacquer", (0,.58,-.44),(.65,.58,.96),rose,root,48,24)
-ell("Rear ivory inlay", (0,.68,-.45),(.61,.24,.92),cream,root)
-box("Low floor pan",(0,.275,.16),(.54,.10,.82),teal,root,.043)
-box("Ivory sill",(0,.225,.16),(.56,.08,.82),cream,root,.034)
-for side in (-1,1):
-    rod("Gold foot rail "+str(side),(side*.254,.29,-.17),(side*.254,.29,.45),.013,gold,root,12)
+        torus(prefix+" sidewall",(sign*.022,y,z),.108,.009,rubber_edge,parent,.58)
+        torus(prefix+" rim",(sign*.018,y,z),.077,.012,cream,parent,.62)
+    rod(prefix+" axle",(-.046,y,z),(.046,y,z),.019,chrome,parent)
+    for k in range(8):
+        a=k*pi/4
+        rod(prefix+" satin spoke "+str(k),(0,y+.018*cos(a),z+.018*sin(a)),(0,y+.078*cos(a),z+.078*sin(a)),.006,chrome,parent,12)
+    ell(prefix+" hub",(0,y,z),(.066,.047,.047),gold,parent)
+wheel("Front",(0,.13,.57),front_roll)
+wheel("Rear",(0,.13,-.55),rear_roll)
+arch("Front ivory splash fender",(0,.13,.57),.143,.091,cream,front,lo=-.65,hi=1.05,thick=.013)
+arch("Rear sprung foot brake",(0,.13,-.55),.150,.103,rose,root,lo=-1.00,hi=.95,thick=.017)
+# Narrow kick-platform, no motor, seat or fairing.
+box("CNC alloy narrow footboard",(0,.102,-.015),(.248,.051,.83),rose,root,.012)
+box("Black riding grip",(0,.132,-.015),(.216,.015,.765),teal,root,.006)
+for k in range(12):
+    box("Anti-slip rib "+str(k),(0,.141,-.34+k*.059),(.207,.006,.012),rubber_edge,root,.002)
+for sign in (-1,1):
+    rod("Ivory deck bead "+str(sign),(sign*.117,.114,-.386),(sign*.117,.114,.37),.006,cream,root,12)
+    rod("Rear dropout "+str(sign),(sign*.055,.13,-.55),(sign*.082,.105,-.37),.020,chrome,root)
+    rod("Front fork "+str(sign),(sign*.049,.13,.57),(sign*.026,.34,.535),.014,chrome,front)
+# Front folding knuckle with exposed collar and fasteners.
+rod("Curved front neck",(0,.109,.36),(0,.33,.54),.029,rose,root)
+box("Folding hinge block",(0,.289,.519),(.089,.081,.076),chrome,root,.008)
+rod("Hinge axle",(-.050,.29,.52),(.050,.29,.52),.012,gold,root,12)
+# The standing courier's grips are at world (±.25,1.216,.373).
+rod("Telescoping lower steering mast",(0,.32,.54),(0,.74,.46),.025,rose,front)
+rod("Telescoping upper steering mast",(0,.73,.46),(0,1.216,.373),.018,chrome,front)
+rod("Steering clamp", (0,.70,.469),(0,.76,.456),.029,teal,front)
+rod("Height adjustment bolt",(-.033,.73,.462),(.033,.73,.462),.008,gold,front,12)
+rod("T bar straight",(-.27,1.216,.373),(.27,1.216,.373),.014,chrome,front)
+for sign in (-1,1):
+    rod("Soft ribbed grip "+str(sign),(sign*.184,1.216,.373),(sign*.293,1.216,.373),.023,teal,front,24)
     for k in range(5):
-        box("Deck traction "+str(side)+str(k),(side*.12,.331,-.15+k*.12),(.19,.013,.04),rubber_edge,root,.006)
-ell("Front rounded rose fairing",(0,.77,.52),(.52,.78,.40),rose,root,48,24)
-ell("Ivory front apron",(0,.79,.675),(.43,.62,.15),cream,root,40,20)
-box("Sculpted seat frame",(0,.80,-.17),(.48,.11,.59),rose,root,.05)
-box("Teal upholstered seat",(0,.887,-.19),(.47,.092,.58),teal,root,.044)
-rod("Seat chrome seam left",(-.215,.88,-.38),(-.215,.88,.02),.009,gold,root,12)
-rod("Seat chrome seam right",(.215,.88,-.38),(.215,.88,.02),.009,gold,root,12)
-# Front fork and steering assembly, parented so visual steering is real.
-for side in (-1,1):
-    rod("Fork lower "+str(side),(side*.116,.34,.69),(side*.116,.68,.62),.029,chrome,front)
-    rod("Fork shroud "+str(side),(side*.116,.60,.62),(side*.092,.85,.56),.041,teal,front)
-rod("Column", (0,.77,.50),(0,1.31,.59),.044,chrome,front)
-ell("Speedometer housing",(0,1.335,.60),(.23,.125,.21),teal,front)
-ell("Speedometer glass",(0,1.387,.60),(.17,.027,.14),mirror_mat,front)
-rod("Handlebar straight",(-.24,1.37,.60),(.24,1.37,.60),.022,chrome,front)
-for side in (-1,1):
-    rod("Grip "+str(side),(side*.18,1.37,.60),(side*.29,1.37,.60),.041,teal,front,24)
-    rod("Brake lever "+str(side),(side*.15,1.365,.645),(side*.26,1.36,.67),.012,chrome,front)
-    rod("Mirror stem "+str(side),(side*.22,1.38,.60),(side*.34,1.55,.64),.012,chrome,front)
-    ell("Mirror shell "+str(side),(side*.35,1.56,.64),(.19,.12,.05),rose,front)
-    ell("Mirror lens "+str(side),(side*.35,1.56,.665),(.154,.091,.018),mirror_mat,front)
-ell("Headlamp shell",(0,1.11,.69),(.27,.25,.18),gold,front)
-ell("Headlamp lens",(0,1.11,.78),(.215,.196,.055),lamp,front)
-for side in (-1,1):
-    ell("Turn indicator "+str(side),(side*.21,1.03,.69),(.105,.071,.095),indicator,front)
-ell("Rear taillight",(0,.67,-.95),(.25,.105,.075),tail,root)
-# Low rear mail carrier; the courier remains visible from chase view.
-box("Mail carrier lower shell",(0,.95,-.91),(.52,.37,.44),rose,root,.045)
-box("Warm cream carrier lid",(0,1.155,-.91),(.56,.075,.46),cream,root,.032)
-box("Carrier dark back badge",(0,.99,-1.14),(.31,.196,.026),plate,root,.012)
-# An original raised envelope symbol on the rear carrier.
-box("Envelope plate",(0,.99,-1.157),(.23,.135,.012),cream,root,.008)
-rod("Envelope left fold",(-.104,1.045,-1.17),(0,.972,-1.17),.005,plate,root,10)
-rod("Envelope right fold",(0,.972,-1.17),(.104,1.045,-1.17),.005,plate,root,10)
-for side in (-1,1):
-    box("Carrier latch "+str(side),(side*.19,1.10,-1.142),(.06,.095,.027),gold,root,.009)
-    rod("Rear rack support "+str(side),(side*.23,.68,-.52),(side*.23,.78,-1.01),.023,chrome,root)
-# Small side emblem: blossom-like arrangement of five raised petals.
-for side in (-1,1):
-    for k in range(5):
-        a=k*2*pi/5
-        ell("Sakura badge petal "+str(side)+"_"+str(k),(side*.304,.65+.038*cos(a),-.39+.038*sin(a)),(.025,.057,.057),cream,root,16,8)
-    ell("Sakura badge heart "+str(side),(side*.315,.65,-.39),(.024,.027,.027),gold,root,16,8)
+        rod("Grip molded rib "+str(sign)+str(k),(sign*(.194+k*.020),1.216,.373),(sign*(.198+k*.020),1.216,.373),.024,rubber_edge,front,16)
+    rod("Endcap "+str(sign),(sign*.289,1.216,.373),(sign*.300,1.216,.373),.023,gold,front,16)
+# Bell and rear reflectors, original postal embellishment and manual brake.
+# Real two-piece saddle collar around bar and short upright bracket supporting bell.
+rod('Bell bar clamp',(-.139,1.216,.373),(-.111,1.216,.373),.022,teal,front,20)
+rod('Bell upright mounting bracket',(-.125,1.224,.373),(-.125,1.249,.373),.010,chrome,front,16)
+rod('Bell clamp screw',(-.141,1.220,.373),(-.143,1.220,.398),.006,gold,front,12)
+ell("Brass bell",(-.125,1.264,.373),(.051,.039,.051),gold,front,24,12)
+rod("Bell lever",(-.12,1.256,.393),(-.165,1.268,.41),.006,chrome,front,12)
+box("Rear safety reflector",(0,.225,-.695),(.073,.032,.015),tail,root,.003)
+box("Front safety reflector",(0,.50,.51),(.047,.066,.015),cream,front,.004)
+for k in range(5):
+    a=k*2*pi/5
+    ell("Raised postal blossom petal "+str(k),(.035*cos(a),.631+.035*sin(a),.504),(.037,.043,.012),cream,front,16,8)
+ell("Raised postal blossom heart",(0,.631,.51),(.020,.020,.012),gold,front,16,8)
 # Export model and editable source, with no camera/light/default objects.
 # Preserve detailed editable pieces in .blend, then merge render geometry by
 # material and moving-part parent for Android. Steering/wheel pivots are kept.

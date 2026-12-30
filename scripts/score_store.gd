@@ -1,7 +1,7 @@
 extends Node
 ## Small versioned local save. Never stores account, device or network data.
 
-const SCHEMA: int = 1
+const SCHEMA: int = 2
 const MAX_SAVE_BYTES: int = 65536
 const MAX_TOTAL: int = 2000000000
 var storage_path: String = "user://sakura_post_progress.json"
@@ -10,6 +10,10 @@ var total_points: int = 0
 var total_deliveries: int = 0
 var completed_shifts: int = 0
 var quality: String = "balanced"
+var story_chapter: int = 0
+var free_routes: int = 0
+var stamps: Array[String] = []
+var story_checkpoint: Array[String] = []
 
 func _ready() -> void:
 	load_progress()
@@ -33,7 +37,7 @@ func _read_record(path: String) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return {}
 	var record: Dictionary = raw
-	if _bounded_int(record.get("version"), SCHEMA + 1) != SCHEMA:
+	if _bounded_int(record.get("version"), SCHEMA + 1) not in [1, SCHEMA]:
 		return {}
 	return record
 
@@ -47,14 +51,46 @@ func load_progress() -> void:
 	completed_shifts = _bounded_int(record.get("completed_shifts"))
 	var saved_quality: Variant = record.get("quality", "balanced")
 	quality = str(saved_quality) if saved_quality in ["balanced", "high"] else "balanced"
+	story_chapter = _bounded_int(record.get("story_chapter"), 4)
+	free_routes = _bounded_int(record.get("free_routes"))
+	story_checkpoint.clear()
+	var ids: Variant = record.get("story_checkpoint", [])
+	if ids is Array:
+		for id: Variant in ids:
+			if id is String and id.length() <= 64 and not story_checkpoint.has(id) and story_checkpoint.size()<32:
+				story_checkpoint.append(id)
 
-func record_shift(points: int, deliveries: int, complete: bool) -> bool:
+	stamps.clear()
+	var saved_stamps: Variant = record.get("stamps", [])
+	if saved_stamps is Array:
+		for id: Variant in saved_stamps:
+			if id is String and CourierStory.REPLIES.has(id) and not stamps.has(id):
+				stamps.append(id)
+
+func remember_stamp(id: String) -> void:
+	if CourierStory.REPLIES.has(id) and not stamps.has(id):
+		stamps.append(id)
+
+func record_shift(points: int, deliveries: int, complete: bool, unlocked_chapter: int = -1, free_complete: bool = false) -> bool:
 	var bounded_points: int = clampi(points, 0, 1000000)
 	best_score = maxi(best_score, bounded_points)
 	total_points = mini(MAX_TOTAL, total_points + bounded_points)
 	total_deliveries = mini(MAX_TOTAL, total_deliveries + clampi(deliveries, 0, 1000))
 	if complete:
 		completed_shifts = mini(MAX_TOTAL, completed_shifts + 1)
+	if unlocked_chapter >= 0:
+		story_checkpoint.clear()
+		story_chapter = maxi(story_chapter, clampi(unlocked_chapter,0,4))
+	if free_complete:
+		free_routes = mini(MAX_TOTAL,free_routes+1)
+	return save_progress()
+
+func record_story_letter(id: String) -> bool:
+	if id.length() > 64 or id.is_empty():
+		return false
+	remember_stamp(id)
+	if not story_checkpoint.has(id):
+		story_checkpoint.append(id)
 	return save_progress()
 
 func set_quality(next: String) -> bool:
@@ -70,7 +106,11 @@ func save_progress() -> bool:
 		"total_points": total_points,
 		"total_deliveries": total_deliveries,
 		"completed_shifts": completed_shifts,
-		"quality": quality
+		"quality": quality,
+		"story_chapter": story_chapter,
+		"free_routes": free_routes,
+		"story_checkpoint": story_checkpoint,
+		"stamps": stamps
 	}
 	var temp: String = storage_path + ".tmp"
 	var backup: String = storage_path + ".bak"

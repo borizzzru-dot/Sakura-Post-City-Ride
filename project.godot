@@ -21,13 +21,17 @@ window/handheld/orientation=0
 
 [input_devices]
 pointing/emulate_mouse_from_touch=true
+pointing/android/enable_long_press_as_right_click=false
+pointing/android/enable_pan_and_scale_gestures=false
 
 [physics]
 common/physics_ticks_per_second=60
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
-renderer/rendering_method.mobile="gl_compatibility"
-anti_aliasing/quality/msaa_3d=1
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.android="mobile"
+rendering_device/fallback_to_opengl3=true
+anti_aliasing/quality/msaa_3d=0
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.61, 0.79, 0.89, 1)

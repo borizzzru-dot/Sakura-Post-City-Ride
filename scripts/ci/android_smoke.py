@@ -73,42 +73,122 @@ def main(args):
                      "-c", "android.intent.category.LAUNCHER", "-p", pkg)
         require("Status: ok" in result or "Activity:" in result, result)
         wait_until(alive, 40, "Game process failed to launch")
+        wait_until(lambda: any(pkg in line for line in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus=" in line), 45, "Game window did not gain focus")
 
     def marker(name):
         if args.mode == "qa":
-            wait_until(lambda: name in logs(), 40, "Missing real UI event marker: " + name)
+            wait_until(lambda: name in logs(), 120, "Missing real UI event marker: " + name)
+
+    def primary_button(im, centered=False):
+        scan = im.resize((320,180))
+        groups = []
+        for y in range(8,172):
+            line = []
+            for x in (range(75,245) if centered else range(5,142)):
+                r,g,b = scan.getpixel((x,y))
+                if r > 190 and 120 < g < 230 and b < 170 and r > g and g-b > 40:
+                    line.append(x)
+            if len(line) >= 64:
+                if not groups or y > groups[-1][-1][0]+1:
+                    groups.append([])
+                groups[-1].append((y,line))
+        if not groups:
+            return None
+        target = max(groups,key=len)
+        if len(target) < 4:
+            return None
+        mid = target[len(target)//2]
+        return ((min(mid[1])+max(mid[1]))/640,mid[0]/180)
+
+    def wait_menu(name, centered=False):
+        # Scene can signal _ready before the first GPU frame reaches SurfaceFlinger.
+        # Wait for the actual button to appear, not merely the Godot splash.
+        end = time.monotonic()+135
+        while time.monotonic()<end:
+            raw = adb("exec-out","screencap","-p",binary=True)
+            im = Image.open(BytesIO(raw)).convert("RGB")
+            if im.width>im.height and im.width>=640 and im.height>=360:
+                im.save(out/f"{name}.png")
+                target = primary_button(im,centered)
+                if target is not None:
+                    return im,target
+            time.sleep(2)
+        raise AssertionError(("Pause" if centered else "Story")+" menu was not drawn within 135 s")
 
     try:
+        # This is a disposable AVD, not a user's phone. Keep actual 20:9 ratio
+        # but use 720p to avoid starving a CPU-only graphics backend.
+        adb("shell","wm","size","720x1600")
+        adb("shell","wm","density","240")
+        adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
+        # Stabilize the test display before launching the native activity.
+        # Avoid emulator-specific configuration recreation while Godot starts.
+        adb("shell","settings","put","system","accelerometer_rotation","0")
+        adb("shell","settings","put","system","user_rotation","1")
+        time.sleep(4)
         require("Success" in adb("install", "-r", str(apk), timeout=120), "Package installation failed")
         require("package:"+pkg in adb("shell", "pm", "list", "packages", pkg), "Package not installed")
         adb("logcat", "-c")
         launch()
         marker("SAKURA_QA_MENU_READY")
-        time.sleep(4)
-        menu = screenshot("01-menu")
-        touch(menu, .20, .61)
+        menu,target = wait_menu("01-menu")
+        touch(menu,*target)
         marker("SAKURA_QA_START_RIDE")
-        time.sleep(4)
-        game = screenshot("02-ride")
-        diff = ImageStat.Stat(ImageChops.difference(menu.resize((90, 50)), game.resize((90, 50)))).mean
-        require(sum(diff)/3 > 3, "No visible change after tapping actual Start menu")
-        # Hold the real graphical throttle, then move the steering control.
-        touch(game, .93, .85, end=(.93, .85), ms=2200)
+        end = time.monotonic()+100
+        game = None
+        while time.monotonic()<end:
+            im = screenshot("02-ride")
+            diff = ImageStat.Stat(ImageChops.difference(menu.resize((90,50)),im.resize((90,50)))).mean
+            world = im.crop((int(im.width*.28),int(im.height*.32),int(im.width*.72),int(im.height*.72))).resize((120,80))
+            world_variation = max(ImageStat.Stat(world).stddev)
+            if primary_button(im) is None and sum(diff)/3>3 and world_variation>14:
+                game = im
+                break
+            time.sleep(2)
+        require(game is not None,"No distinct ride frame after tapping story")
+        # Same real controls with Android 11 system bars/insets. On this
+        # 720x1600 AVD content is 1528x684 with a 36px top inset. Newer
+        # Android keeps immersive fullscreen. Both use actual touch.
+        api = int(adb("shell","getprop","ro.build.version.sdk").strip())
+        if api<=30:
+            gas_pos=(.893,.859)
+            steer_start=(.076,.847)
+            steer_end=(.12,.847)
+        else:
+            gas_pos=(.93,.85)
+            steer_start=(.10,.84)
+            steer_end=(.15,.84)
+        touch(game,*gas_pos,end=gas_pos,ms=2200)
         marker("SAKURA_QA_THROTTLE")
-        touch(game, .10, .84, end=(.15, .84), ms=1200)
+        touch(game,*steer_start,end=steer_end,ms=1200)
         marker("SAKURA_QA_STEER")
         screenshot("03-controls")
         require(alive(), "Game stopped after controls")
+        foreground_count = logs().count("SAKURA_QA_APP_FOREGROUND") if args.mode=="qa" else 0
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        marker("SAKURA_QA_PAUSE_RIDE")
         time.sleep(3)
         launch()
-        time.sleep(3)
-        screenshot("04-resume")
-        require(alive(), "Game stopped on lifecycle resume")
+        if args.mode=="qa":
+            wait_until(lambda: logs().count("SAKURA_QA_APP_FOREGROUND")>foreground_count,45,"Godot did not receive application resume")
+        pause,pause_target = wait_menu("04-pause",centered=True)
+        # Confirm the first real tap after foreground resumes the game.
+        touch(pause,*pause_target)
+        marker("SAKURA_QA_RESUME_RIDE")
+        end = time.monotonic()+100
+        resumed = False
+        while time.monotonic()<end:
+            raw = adb("exec-out","screencap","-p",binary=True)
+            im = Image.open(BytesIO(raw)).convert("RGB")
+            if im.width>im.height and primary_button(im,True) is None and max(ImageStat.Stat(im.resize((80,45))).stddev)>12:
+                im.save(out/"04-resume.png")
+                resumed = True
+                break
+            time.sleep(2)
+        require(resumed and alive(), "Game failed to resume visible ride")
         adb("shell", "am", "force-stop", pkg)
         launch()
-        time.sleep(4)
-        screenshot("05-relaunch")
+        wait_menu("05-relaunch")
         require(alive(), "Game failed after process restart")
         records = logs()
         # GDScript errors are game errors even when process does not crash.
@@ -120,10 +200,15 @@ def main(args):
                           "page_size":adb("shell","getconf","PAGESIZE").strip(),
                           "apk_sha256":h.hexdigest(),
                           "mode":args.mode,"real_touch_markers":args.mode=="qa",
-                          "screenshots":5,"hardware_gpu":False}, indent=2))
+                          "screenshots":6,"hardware_gpu":False}, indent=2))
     finally:
         try:
-            (out / "logcat.txt").write_text(logs(), encoding="utf-8")
+            records = logs()
+            (out / "logcat.txt").write_text(records, encoding="utf-8")
+            print("APP_QA_EVENTS:")
+            for line in records.splitlines():
+                if "SAKURA_QA_" in line:
+                    print(line)
         except subprocess.SubprocessError:
             pass
 
