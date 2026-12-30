@@ -146,10 +146,21 @@ def main(args):
                 break
             time.sleep(2)
         require(game is not None,"No distinct ride frame after tapping story")
-        # Hold the real graphical throttle, then move the steering control.
-        touch(game, .93, .85, end=(.93, .85), ms=2200)
+        # Same real controls with Android 11 system bars/insets. On this
+        # 720x1600 AVD content is 1528x684 with a 36px top inset. Newer
+        # Android keeps immersive fullscreen. Both use actual touch.
+        api = int(adb("shell","getprop","ro.build.version.sdk").strip())
+        if api<=30:
+            gas_pos=(.893,.859)
+            steer_start=(.076,.847)
+            steer_end=(.12,.847)
+        else:
+            gas_pos=(.93,.85)
+            steer_start=(.10,.84)
+            steer_end=(.15,.84)
+        touch(game,*gas_pos,end=gas_pos,ms=2200)
         marker("SAKURA_QA_THROTTLE")
-        touch(game, .10, .84, end=(.15, .84), ms=1200)
+        touch(game,*steer_start,end=steer_end,ms=1200)
         marker("SAKURA_QA_STEER")
         screenshot("03-controls")
         require(alive(), "Game stopped after controls")

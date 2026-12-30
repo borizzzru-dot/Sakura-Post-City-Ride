@@ -25,6 +25,22 @@ var play_kind: String = "story"
 var chapter: int = 0
 var completed_free_routes: int = 0
 
+func _android_display_mode() -> void:
+	if not OS.has_feature("android"):
+		return
+	# API 30 and earlier retain the system bars. Android 11 loses touch
+	# input after foregrounding when Godot uses immersive mode. Verified
+	# with both real virtual-device contacts and isolated nonimmersive QA.
+	var sdk: int = 0
+	if Engine.has_singleton("JavaClassWrapper"):
+		var wrapper: Object = Engine.get_singleton("JavaClassWrapper")
+		var build_version: Object = wrapper.call("wrap","android.os.Build$VERSION")
+		if build_version != null:
+			sdk = int(build_version.get("SDK_INT"))
+	if sdk >= 31:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_qa("SAKURA_QA_ANDROID_DISPLAY sdk=%d immersive=%s" % [sdk,str(sdk>=31)])
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_actions()
@@ -111,6 +127,7 @@ func _ready() -> void:
 	hud.portrait_requested.connect(_toggle_portrait)
 	_apply_quality()
 	return_menu()
+	_android_display_mode()
 	_qa("SAKURA_QA_MENU_READY")
 
 func _make_lighting() -> void:
