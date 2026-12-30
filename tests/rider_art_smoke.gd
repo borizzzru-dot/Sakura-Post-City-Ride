@@ -75,7 +75,16 @@ func _initialize() -> void:
 	controller.kick_phase = 0.56
 	controller._pose_legs(1.0)
 	assert(left.position.is_equal_approx(left_position) and right.position.z < right_before.z - 0.20)
-	assert(absf(right.position.y + 0.802) < 0.025)
+	assert(absf(controller.rider_model.position.y + right.position.y - 0.058) < 0.025)
+	assert(absf(controller.rider_model.position.y + left.position.y - 0.195) < 0.015)
+	# Sweep every kick stage and retain planted deck foot, with road contact
+	# during the push. This tests the new dynamic pelvis rather than mocks.
+	for i in range(101):
+		controller.kick_phase = i / 101.0
+		controller._pose_legs(1.0)
+		assert(absf(controller.rider_model.position.y + left.position.y - 0.195) < 0.015)
+		if controller.kick_phase >= 0.14 and controller.kick_phase <= 0.61:
+			assert(absf(controller.rider_model.position.y + right.position.y - 0.058) < 0.025)
 	assert(controller.front_wheel != null and controller.rear_wheel != null)
 	assert(is_equal_approx(controller.WHEEL_RADIUS, 0.13))
 	controller.free()
