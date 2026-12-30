@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: sakura-android-emulator-api36
-          run-id: 52839009090
+          name: sakura-android-emulator-api30
+          run-id: 52837390419
           github-token: ${{ github.token }}
           path: evidence
       - name: Only engine and app crash diagnostics (synthetic emulator)
         run: |
-          grep -Ei 'godot|Vulkan|VkInstance|ru\.borizzzru\.sakurapost|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGSEGV|OutOfMemory' evidence/logcat.txt | tail -n 160 || true
+          grep -Ei 'godot|Vulkan|VkInstance|ru\.borizzzru\.sakurapost|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGSEGV|OutOfMemory' evidence/logcat.txt | tail -n 250 || true
