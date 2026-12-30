@@ -157,7 +157,15 @@ def main(args):
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         marker("SAKURA_QA_PAUSE_RIDE")
         time.sleep(3)
-        launch()
+        # Use the normal OS recent-apps card (physical user workflow), not
+        # an ActivityManager launch intent that may rebind surface/input.
+        adb("shell","input","keyevent","KEYCODE_APP_SWITCH")
+        time.sleep(3)
+        raw = adb("exec-out","screencap","-p",binary=True)
+        recent = Image.open(BytesIO(raw)).convert("RGB")
+        recent.save(out/"recent-card.png")
+        touch(recent,0.5,0.45)
+        wait_until(lambda: any(pkg in line for line in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus=" in line),45,"Game did not gain focus from real Recents")
         if args.mode=="qa":
             wait_until(lambda: logs().count("SAKURA_QA_APP_FOREGROUND")>foreground_count,45,"Godot did not receive application resume")
         pause,pause_target = wait_menu("04-pause",centered=True)
