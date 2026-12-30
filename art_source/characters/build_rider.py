@@ -25,7 +25,7 @@ def mat(name,h,rough=.7,metal=0):
     p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=col(h);p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
     return m
 M={
- 'skin':mat('Warm porcelain skin','E9C9BF',.84),
+ 'skin':mat('Warm porcelain skin','E7B8AA',.88),
  'lip':mat('Peach lip','C76B70',.68),
  'soft':mat('Warm facial details','A5686B',.75),
  'lash':mat('Deep cocoa lashes','442532',.65),
@@ -215,7 +215,7 @@ line('Buckle tongue',[(-.009,.153,.095),(.010,.153,.095)],.0016,'gold')
 loft('Jacket lower hem ivory piping',[(.069,.139,.094,-.003),(.073,.138,.094,0),(.077,.137,.093,.001)],'logo',n=42,steps=4)
 loft('High navy service collar',[(.459,.050,.042,.034),(.472,.05,.041,.035),(.488,.046,.038,.035)],'navy',n=36,steps=8)
 loft('Collar fine white piping',[(.484,.047,.039,.035),(.487,.047,.039,.035),(.490,.046,.038,.035)],'logo',n=32,steps=4)
-loft('Neck',[(.461,.034,.033,.034),(.491,.032,.033,.033),(.534,.038,.038,.034)],'skin',n=28,steps=8)
+loft('Neck',[(.461,.039,.034,.032),(.480,.034,.033,.033),(.499,.032,.032,.034),(.518,.035,.034,.036),(.542,.045,.040,.039)],'skin',n=40,steps=20)
 line('Jacket asymmetric ivory placket',[(.012,.08,.092),(.012,.132,.085),(.012,.179,.089),(.012,.26,.105),(.012,.36,.102),(.012,.448,.080),(-.028,.471,.072)],.0022,'logo')
 for y,z in [(.193,.09),(.247,.103),(.300,.112),(.351,.107),(.401,.092)]:
     ell('Gold service button',(-.008,y,z),(.0058,.0058,.003),'gold',seg=16,rings=9)
@@ -240,12 +240,12 @@ for zz in [-1,1]:
     shin=empty(prefix+'Shin',(hx,hy-.43,0))
     foot=empty(prefix+'Foot',(hx,hy-.86,0))
     bpy.context.view_layer.update()
-    tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.153,0)],[.076,.068,.057],'navy',thigh,sides=30,steps=18)
+    tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.115,0)],[.076,.067,.055],'navy',thigh,sides=30,steps=18)
     # One continuous rounded thigh and knee surface. No co-planar sphere/cap
     # intersection and no high-contrast ring around the flexing joint.
     # The rounded tip extends 4 cm past the hinge and stays inside the sock
     # through the full IK range. All geometry is tied to its original pivot.
-    points=[(hx,hy-.135,0),(hx,hy-.24,.001),(hx,hy-.34,.003),
+    points=[(hx,hy-.106,0),(hx,hy-.24,.001),(hx,hy-.34,.003),
             (hx,hy-.40,.002),(hx,hy-.43,0),(hx,hy-.455,0),(hx,hy-.473,0)]
     tube('Continuous anatomical thigh and knee '+prefix,points,
          [(.057,.060),(.055,.057),(.050,.051),(.049,.050),(.048,.048),(.035,.035),(.002,.002)],
@@ -327,11 +327,11 @@ bevelbox('Postal badge bar',(.072,.318,.116),(.036,.009,.006),'gold',bevel=.0025
 for sx in [-1,1]:
     for j in range(3):
         yy=.091+j*.015
-        tube('Waist drape fold',[(sx*.106,yy,.069),(sx*.091,yy+.006,.083),(sx*.065,yy+.004,.089)],[(.0002,.0002),(.0018,.0009),(.0002,.0002)],'jacketshadow',sides=7,steps=10)
+        tube('Waist drape fold',[(sx*.108,yy,.051),(sx*.090,yy+.006,.064),(sx*.065,yy+.004,.082)],[(.0002,.0002),(.0018,.0009),(.0002,.0002)],'jacketshadow',sides=7,steps=10)
     for j in range(2):
         tube('Shoulder cloth drape',[(sx*.075,.409-j*.009,.061),(sx*.109,.394-j*.009,.067),(sx*.132,.379-j*.009,.060)],[(.0002,.0002),(.0015,.0007),(.0002,.0002)],'teallight',sides=7,steps=10)
 # Head surface: continuous carefully tapered jaw, brow and cranial contours.
-PROFILE=[(.521,.022,.024,.051),(.532,.037,.036,.050),(.549,.054,.055,.046),(.570,.069,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
+PROFILE=[(.513,.002,.003,.053),(.516,.011,.014,.053),(.522,.025,.026,.052),(.535,.040,.041,.050),(.549,.054,.055,.046),(.570,.069,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
 def bump(x,y):
     return .009*exp(-(x/.011)**2-((y-.615)/.0155)**2)+.0042*exp(-(x/.011)**2-((y-.639)/.029)**2)+.0018*(exp(-((x-.043)/.021)**2)+exp(-((x+.043)/.021)**2))*exp(-((y-.602)/.020)**2)
 def face_z(x,y):
@@ -355,7 +355,7 @@ face_mat=bpy.data.materials.new('Hand-painted porcelain complexion');face_mat.us
 p=face_mat.node_tree.nodes.get('Principled BSDF');p.inputs['Roughness'].default_value=.92;p.inputs['Specular IOR Level'].default_value=.09
 tex=bpy.data.images.new('Sakura painted face atlas',width=512,height=512,alpha=False)
 tex.colorspace_settings.name='sRGB'
-base=(.935,.760,.700); blush=(.905,.465,.505); shadow=(.72,.50,.52); hi=(.99,.87,.78)
+base=(.925,.785,.747); blush=(.90,.58,.60); shadow=(.80,.64,.63); hi=(.98,.875,.80)
 def mixrgb(c,d,a):
     a=max(0,min(1,a));return tuple(c[k]*(1-a)+d[k]*a for k in range(3))
 pixels=[]
@@ -364,8 +364,8 @@ for j in range(512):
     w,depth,cz=interpolate(PROFILE,y)
     for i in range(512):
         t=(i/511-.5)*2*pi;x=w*sin(t);front=max(0,cos(t))
-        cr=mixrgb(base,shadow,.13*(1-front)+.14*exp(-((y-.536)/.017)**2))
-        cr=mixrgb(cr,blush,.40*exp(-((abs(x)-.047)/.024)**2-((y-.609)/.019)**2)*front)
+        cr=mixrgb(base,shadow,.13*(1-front)+.055*exp(-((y-.536)/.018)**2))
+        cr=mixrgb(cr,blush,.26*exp(-((abs(x)-.047)/.024)**2-((y-.609)/.019)**2)*front)
         cr=mixrgb(cr,shadow,.23*exp(-((abs(x)-.035)/.032)**2-((y-.665)/.011)**2)*front)
         cr=mixrgb(cr,hi,.37*exp(-(x/.022)**2-((y-.632)/.042)**2)*front)
         cr=mixrgb(cr,blush,.20*exp(-(x/.009)**2-((y-.613)/.010)**2)*front)
@@ -497,14 +497,14 @@ dome('Sculpted red hair crown','hair',.094,.132,.095,.652,.027,hairline,n=60,ste
 # Thick flattened locks have curved centerlines, oblong sections and pointed tips.
 # Their silhouette follows the user reference: lengthy bangs and loose wisps.
 for sx in [-1,1]:
-    for j in range(3):
+    for j in range(2):
         pts=[(sx*(.042+.014*j),.738,.072),(sx*(.069+.007*j),.716,.091),(sx*(.079+.005*j),.675-.009*j,.085-.013*j),(sx*(.080+.005*j),.628-.014*j,.069-.015*j),(sx*(.067+.006*j),.579-.018*j,.084-.014*j)]
         tube('Face-framing long red lock',pts,[(.004,.002),(.016,.006),(.013,.0055),(.009,.004),(.00045,.0004)],'hairlight' if j==0 else 'hair',P_HEAD,sides=22,steps=36)
     # outward tufts are intentional stylized swept points at temple
     pts=[(sx*.064,.709,.095),(sx*.086,.682,.079),(sx*.096,.666,.061),(sx*.109,.679,.048)]
     tube('Wind swept temple wisp',pts,[(.004,.002),(.013,.006),(.009,.005),(.0004,.0004)],'hairlight',P_HEAD,sides=12,steps=18)
     pts=[(sx*.055,.710,.100),(sx*.072,.686,.107),(sx*.079,.64,.082),(sx*.076,.602,.073),(sx*.06,.567,.085)]
-    tube('Long pointed fringe at cheek',pts,[(.004,.002),(.012,.005),(.009,.004),(.006,.003),(.0005,.0006)],'hairdark',P_HEAD,sides=13,steps=28)
+    # Existing broad side-framing locks carry this silhouette without a third overlapping strip.
 fringes=[
 [(-.066,.749,.072),(-.055,.724,.107),(-.036,.702,.128),(-.044,.679,.125),(-.066,.657,.101)],
 [(-.039,.757,.073),(-.028,.726,.111),(-.012,.705,.131),(-.021,.680,.127),(-.039,.664,.108)],
@@ -551,7 +551,7 @@ for sx in [-1,1]:
 # Peaked cap. The crown is asymmetric and broad as in the reference, navy
 # band, black curved visor and gold piping. No military badge or name/logo.
 def cap_crown():
-    keys=[(.711,.092,.088,.023),(.724,.095,.092,.021),(.741,.105,.103,.020),(.761,.108,.106,.017),(.781,.096,.095,.010),(.792,.070,.065,.006),(.798,.023,.027,.003)]
+    keys=[(.711,.092,.088,.023),(.724,.095,.092,.021),(.741,.107,.103,.020),(.755,.109,.105,.017),(.774,.098,.093,.011),(.786,.071,.067,.006),(.791,.019,.027,.003)]
     v=[];f=[];n=64;steps=24
     for j in range(steps+1):
         y=keys[0][0]+(keys[-1][0]-keys[0][0])*j/steps;w,d,cz=interpolate(keys,y)
@@ -672,7 +672,7 @@ for o in [o for o in scene.objects if o.type=='MESH']:
     if 'postal_blue_twill' in name: ratio=min(.68,3400/max(1,count))
     elif 'sakura_rider_deep_navy' in name: ratio=min(.62,2600/max(1,count))
     elif 'pleated skirt' in name or 'pleated_skirt' in name:ratio=.63
-    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.90
+    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.84
     elif 'gold_braid' in name: ratio=.52
     elif 'white_knee_socks' in name:ratio=.62
     elif 'loafers' in name:ratio=.75
