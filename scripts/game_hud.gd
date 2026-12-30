@@ -545,6 +545,8 @@ func _touch_end(index: int) -> bool:
 	return true
 
 func _paused_touch(event: InputEventScreenTouch) -> void:
+	if OS.is_debug_build():
+		print("SAKURA_QA_PAUSED_EVENT pos=",event.position," pressed=",event.pressed," button=",pause_resume_button.get_global_rect())
 	# Android's compatibility mouse-emulation can retain stale press state
 	# across Activity suspension. Use the actual touch sequence for pause UI.
 	if event.pressed and not event.canceled:

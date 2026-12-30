@@ -202,6 +202,7 @@ func return_menu() -> void:
 	if rider == null or hud == null:
 		return
 	get_tree().paused = false
+	_set_world_running(true)
 	if phase in ["playing","paused"] and play_kind == "free" and session.active and session.cursor > 0:
 		ScoreStore.record_shift(session.finish(),session.cursor,false)
 	phase = "menu"
@@ -237,6 +238,7 @@ func start_ride() -> void:
 	if rider == null or hud == null:
 		return
 	get_tree().paused = false
+	_set_world_running(true)
 	phase = "playing"
 	_apply_quality()
 	portrait_fill.visible = false
@@ -274,6 +276,25 @@ func start_ride() -> void:
 	_update_hud()
 	_qa("SAKURA_QA_START_RIDE")
 
+func _set_world_running(running: bool) -> void:
+	# Pause only simulation. Keeping SceneTree input/render active avoids the
+	# Android 11 activity-resume edge case where a globally paused tree
+	# displays its last frame but no longer handles the first touch.
+	if rider != null:
+		rider.set_physics_process(running)
+		var animator: AnimationPlayer = rider.rider_model.find_child("AnimationPlayer",true,false) as AnimationPlayer if rider.rider_model != null else null
+		if animator != null:
+			if running:
+				animator.play("RideIdle")
+			else:
+				animator.pause()
+	if rig != null:
+		rig.set_physics_process(running)
+	if town != null:
+		town.set_process(running)
+	if marker != null:
+		marker.set_process(running)
+
 func pause_ride() -> void:
 	if phase != "playing":
 		return
@@ -283,13 +304,14 @@ func pause_ride() -> void:
 	rider.speed = 0.0
 	hud.clear_touch()
 	hud.set_mode("paused")
-	get_tree().paused = true
+	_set_world_running(false)
 	_qa("SAKURA_QA_PAUSE_RIDE")
 
 func resume_ride() -> void:
 	if phase != "paused":
 		return
 	get_tree().paused = false
+	_set_world_running(true)
 	phase = "playing"
 	hud.clear_touch()
 	rider.stop_input()
