@@ -20,7 +20,7 @@ jobs:
         run: |
           git clone --depth 1 --filter=blob:none --sparse --branch 4.8-stable https://github.com/godotengine/godot.git "$RUNNER_TEMP/godot-src"
           cd "$RUNNER_TEMP/godot-src"
-          git sparse-checkout set platform/android/java platform/android/android_input_handler.cpp
+          git sparse-checkout set platform/android
           git rev-parse HEAD
           find platform/android/java -type f \( -iname '*InputHandler*' -o -iname '*GestureHandler*' -o -iname '*RenderView*' -o -name 'Godot.kt' -o -name 'GodotActivity.java' \)
           grep -R -nE -C 4 'fun onTouchEvent|boolean onTouchEvent|fun handleTouchEvent|boolean handleTouchEvent|fun onResume|void onResume|onWindowFocusChanged\(|resetGesture|cancelAllTouch|releasePressedEvents|isLongpressEnabled|isLongPressEnabled' platform/android/java/lib/src | head -n 440 || true
