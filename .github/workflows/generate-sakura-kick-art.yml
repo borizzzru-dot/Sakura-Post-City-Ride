@@ -1,0 +1,48 @@
+name: Generate kick scooter art
+on:
+  push:
+    branches: [art/sakura-kick-scooter]
+    paths:
+      - 'art_source/characters/build_rider.py'
+      - 'tools/generate_scooter.py'
+      - '.github/workflows/generate-sakura-kick-art.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/art/sakura-kick-scooter'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Blender 4.3.2
+        run: |
+          set -euo pipefail
+          curl -fL --retry 2 https://download.blender.org/release/Blender4.3/blender-4.3.2-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          tar xf /tmp/blender.tar.xz -C /tmp
+          echo /tmp/blender-4.3.2-linux-x64 >> "$GITHUB_PATH"
+      - name: Generate original standing courier and kick scooter
+        run: |
+          set -euo pipefail
+          mkdir -p build/standing
+          blender -b -t 6 --python-exit-code 1 --python art_source/characters/build_rider.py -- build/standing
+          blender -b -t 4 --python-exit-code 1 --python tools/generate_scooter.py
+          cp build/standing/sakura_rider.glb assets/characters/
+          cp build/standing/sakura_rider.blend art_source/characters/
+          test -s assets/vehicles/sakura_scooter.glb
+          test -s assets/characters/sakura_rider.glb
+      - name: Save proof and regenerated assets on designated art branch only
+        run: |
+          test "$GITHUB_REF" = refs/heads/art/sakura-kick-scooter
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add assets/characters/sakura_rider.glb assets/vehicles/sakura_scooter.glb art_source/characters/sakura_rider.blend art_source/vehicles/sakura_scooter.blend
+          git commit -m 'Regenerate standing courier and unpowered kick scooter from original source'
+          git push origin HEAD:refs/heads/art/sakura-kick-scooter
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: standing-rider-actual-renders
+          path: |
+            build/standing/*.png
+            build/standing/*stats.json
+          if-no-files-found: error
