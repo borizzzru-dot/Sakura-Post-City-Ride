@@ -16,10 +16,10 @@ const DISTRICT_NAMES := ["Почтовый квартал","Садовые хо�
 const ROAD_X := [-45.0, 0.0, 45.0]
 const ROAD_Z := [-55.0, 0.0, 55.0]
 const ASPHALT := Color("#5c6973")
-const PAVEMENT := Color("#d7cbb7")
-const CURB := Color("#b6ada0")
-const GRASS := Color("#83a86a")
-const GROUND := Color("#929d73")
+const PAVEMENT := Color("#a79b88")
+const CURB := Color("#928774")
+const GRASS := Color("#527b50")
+const GROUND := Color("#617e56")
 const INK := Color("#3c5660")
 const TIMBER := Color("#71564e")
 const WINDOW := Color("#38535e")
@@ -59,7 +59,10 @@ func _ready() -> void:
 	_make_districts()
 	_make_north_canal()
 	_make_background()
+	_make_southern_coast()
+	_make_district_streetscapes()
 	_make_ambient_details()
+	_make_residents()
 	_make_spawn()
 	_flush_batches()
 
@@ -353,6 +356,22 @@ func _house(origin: Vector3, yaw: float, w: float, d: float, h: float, wall: Col
 		_window(side_origin,yaw+side*PI/2,0.25,2.28,0.025,1.50,1.27,frame)
 		if h > 5.8:
 			_window(side_origin,yaw+side*PI/2,-1.15,h*0.71,0.025,1.44,1.30,frame)
+		var side_yaw := yaw+side*PI/2
+		# Side elevations are visible constantly on rides, so give them rhythm.
+		_detail(side_origin,side_yaw,Vector3(0,.70,.038),Vector3(d-.15,.15,.08),frame.lightened(.12))
+		_detail(side_origin,side_yaw,Vector3(0,h-.12,.052),Vector3(d-.12,.12,.10),frame)
+		_detail(side_origin,side_yaw,Vector3(-d*.36,h*.5,.04),Vector3(.14,h-.12,.10),frame)
+		_detail(side_origin,side_yaw,Vector3(d*.36,h*.5,.04),Vector3(.14,h-.12,.10),frame)
+		if variant%2==0:
+			for j in range(3):
+				_detail(side_origin,side_yaw,Vector3(0,1.05+j*.32,.05),Vector3(d-.3,.06,.06),wall.darkened(.20))
+		else:
+			_detail(side_origin,side_yaw,Vector3(d*.25,1.12,.21),Vector3(1.3,.72,.35),wall.darkened(.24))
+			for j in range(3):
+				_detail(side_origin,side_yaw,Vector3(d*.25,0.94+j*.17,.405),Vector3(.98,.055,.035),INK)
+		if not sign_text.is_empty():
+			_detail(side_origin,side_yaw,Vector3(0,3.36,.2),Vector3(minf(d*.55,4.0),.36,.34),sign_color)
+			_detail(side_origin,side_yaw,Vector3(0,3.36,.395),Vector3(minf(d*.50,3.6),.09,.04),GOLD)
 	if not sign_text.is_empty():
 		# Striped fabric awning, distinct street-level storefront.
 		var awn := minf(w-0.55,7.5)
@@ -938,6 +957,7 @@ func _process(delta: float) -> void:
 		for i in range(flag.get_child_count()):
 			var panel := flag.get_child(i) as Node3D
 			panel.rotation.y = sin(_clock_time*3.0+i*.65+j)*.18
+	_animate_residents()
 
 func _make_road_details() -> void:
 	# A continuous sage-blue scooter lane along the road shoulders, broken at junctions.
@@ -952,7 +972,7 @@ func _make_road_details() -> void:
 				var end := minf(cross-9.0,NORTH)
 				if end>start:
 					var center := x+side*(half-.92)
-					_surface_rect(center-.77,center+.77,start,end,.036,.008,Color("#68848a"))
+					_surface_rect(center-.77,center+.77,start,end,.036,.008,Color("#527b81"))
 					_put("box",Vector3(x+side*(half-1.73),.044,(start+end)*.5),Vector3(.10,.009,end-start),ROAD_DASH,Basis.IDENTITY,false)
 					for z in range(ceili(start)+6,floori(end)-2,13):
 						# Stencil: arrow + two short bars, avoiding illegible tiny text.
@@ -1023,3 +1043,247 @@ func set_celebration(enabled: bool) -> void:
 				_segment(p-Vector3(0,1.04,0),p-Vector3(0,1.18,0),.06,ROSE)
 	_celebration_root = _flush_batches("FestivalLanterns",warm)
 	_batch = saved_batches
+
+# Continuous, composed coastal scenery fills the old flat southern horizon.
+# Everything is decorative and outside the playable collision boundary.
+func _make_southern_coast() -> void:
+	_surface_rect(-245,240,-139,-110,-.06,.32,Color("#7a9981"))
+	_surface_rect(-249,249,-321,-139,-.42,.25,Color("#5d99ae"))
+	_surface_rect(-249,249,-142,-136,-.14,.35,Color("#b5ab91"))
+	_surface_rect(-242,242,-126,-116,.04,.20,Color("#af9b80"))
+	for x in range(-242,239,5):
+		_box(Vector3(x,.054,-121),Vector3(.045,.012,10.0),TIMBER)
+	for a: Array in [[-242.0,-8.0],[8.0,242.0]]:
+		_box(Vector3((a[0]+a[1])*.5,.78,-126.7),Vector3(a[1]-a[0],.13,.19),TIMBER)
+		_box(Vector3((a[0]+a[1])*.5,.38,-126.7),Vector3(a[1]-a[0],.11,.13),INK)
+	for x in range(-240,241,7):
+		if abs(x)<8:
+			continue
+		_box(Vector3(x,.53,-126.7),Vector3(.20,1.04,.21),Color("#7e8a87"))
+		if x%14==0 and not _near_cross(float(x),FULL_ROAD_X,8):
+			_tree(Vector3(x,.0,-113.8),.87,x<60)
+	# Tiered island landforms, cool in the distance and warmer in the foreground.
+	for data: Array in [
+		[Vector3(-137,-8,-267),Vector3(125,58,85),Color("#819ca0")],
+		[Vector3(-67,-14,-286),Vector3(120,49,68),Color("#8ba6a6")],
+		[Vector3(66,-11,-284),Vector3(135,58,67),Color("#72989b")],
+		[Vector3(156,-13,-265),Vector3(126,49,71),Color("#739a91")],
+		[Vector3(-125,-4,-208),Vector3(80,22,46),Color("#5b9184")],
+		[Vector3(85,-6,-217),Vector3(92,35,56),Color("#608a7a")],
+		[Vector3(157,-6,-206),Vector3(65,25,46),Color("#6c9582")]
+	]:
+		_put("ball",data[0],data[1],data[2],Basis.IDENTITY,false)
+	for x in range(-216,238,12):
+		for j in range(2):
+			_box(Vector3(x+j*3,-.401,-145-j*12.0),Vector3(2.4+j,.008,.16),Color("#adcfce"))
+	# A little pier and moored rowing boats, not reachable from the playable streets.
+	_box(Vector3(18,-.05,-148),Vector3(4.5,.25,29.0),TIMBER)
+	for side: float in [-1.0,1.0]:
+		for j in range(5):
+			_box(Vector3(18+side*1.85,-.22,-135-j*5.4),Vector3(.24,1.4,.24),TIMBER)
+	for x: float in [-18.0,45.0]:
+		var boat := Vector3(x,-.29,-152)
+		_put("ball",boat,Vector3(2.0,.80,5.0),Color("#a36653"))
+		_box(boat+Vector3(0,.36,0),Vector3(1.7,.10,3.5),Color("#d1b88b"))
+		_segment(boat,boat+Vector3(0,3.25,0),.12,TIMBER)
+		_put("prism",boat+Vector3(.60,2.0,0),Vector3(1.2,2.3,.08),WHITE)
+
+# Distinct street-level rhythm in each district. All additions remain behind
+# the sidewalks and outside intersection shoulders; no gameplay collision.
+func _make_district_streetscapes() -> void:
+	var garden_accent := Color("#a65e57")
+	var old_accent := Color("#955447")
+	var coast_accent := Color("#406e89")
+	# Single distinctive tall gate markers at the district entrances.
+	for entry: Array in [
+		[Vector3(-10,0,119),garden_accent,"САДОВЫЕ ХОЛМЫ"],
+		[Vector3(-135,0,-48),old_accent,"СТАРЫЙ ГОРОД"],
+		[Vector3(135,0,-48),coast_accent,"МОРСКАЯ ГАВАНЬ"]
+	]:
+		var base: Vector3 = entry[0]
+		var ink: Color = entry[1]
+		for side: float in [-1.0,1.0]:
+			_box(base+Vector3(side*2.9,1.7,0),Vector3(.28,3.4,.31),ink)
+		_box(base+Vector3(0,3.4,0),Vector3(6.5,.38,.70),ink)
+		_box(base+Vector3(0,3.71,0),Vector3(7.0,.22,.9),INK)
+		_sign(base,PI,Vector3(0,2.99,-.08),5.6,str(entry[2]),ink)
+	# Near each side street a little pocket garden, stall or maritime courtyard.
+	# x = longitudinal lane axis; z = within a block, well away from the crossroad.
+	for district: int in [1,2,3]:
+		var roads: Array = [0.0,45.0] if district==1 else ([-195.0,-125.0] if district==2 else [125.0,195.0])
+		var gardens: Array = [149.0,204.0,258.0] if district==1 else [-69.0,-14.0,41.0,96.0,151.0,206.0,261.0]
+		for x: float in roads:
+			for z: float in gardens:
+				for side: float in [-1.0,1.0]:
+					# Slots behind sidewalk stay clear of the actual riding lane and NPC paths.
+					var p := Vector3(x+side*(_road_half(x)+5.2),0,z)
+					if district==1:
+						_make_garden_pocket(p,side)
+					elif district==2:
+						_make_market_pocket(p,side)
+					else:
+						_make_coast_pocket(p,side)
+	# Secondary details on large plain side walls in every district.
+	# These front-of-plot planters leave road and delivery anchors untouched.
+	for x: float in ROAD_X:
+		for z: float in [-82.0,-27.0,27.0,82.0]:
+			for side: float in [-1.0,1.0]:
+				var p := Vector3(x+side*(_road_half(x)+4.8),0,z)
+				_make_hedge(p,3.2,Color("#6e9553"),side)
+
+func _make_hedge(p: Vector3, length: float, hue: Color, side: float) -> void:
+	_box(p+Vector3(side*.3,.22,0),Vector3(1.15,.44,length),Color("#8c826b"))
+	for j in range(maxi(2,roundi(length/.73))):
+		var z := (float(j)+.5)*.73-length*.5
+		_ball(p+Vector3(side*.3,.64,z),Vector3(1.10,.87,.88),hue.darkened(.04*(j%3)))
+		if j%2==0:
+			_ball(p+Vector3(side*.21,1.04,z),Vector3(.23,.20,.24),ROSE)
+
+func _make_garden_pocket(p: Vector3, side: float) -> void:
+	_box(p+Vector3(side*1.3,.04,0),Vector3(4.3,.08,4.8),PAVEMENT.darkened(.15))
+	_make_hedge(p+Vector3(side*.5,0,2.1),3.0,Color("#4a7b5d"),side)
+	var base := p+Vector3(side*2.7,0,-.6)
+	# Japanese stone lantern tucked in a moss pocket, tiered silhouette.
+	_put("cyl",base+Vector3(0,.17,0),Vector3(.72,.34,.72),CURB)
+	_put("cyl",base+Vector3(0,.62,0),Vector3(.30,.66,.30),Color("#a09d8d"))
+	_box(base+Vector3(0,1.02,0),Vector3(.64,.19,.64),CURB)
+	_box(base+Vector3(0,1.27,0),Vector3(.47,.36,.47),INK)
+	_box(base+Vector3(0,1.27,side*.25),Vector3(.21,.23,.04),GOLD)
+	_put("cone",base+Vector3(0,1.58,0),Vector3(.95,.35,.95),Color("#7d8879"))
+	_tree(p+Vector3(side*4.0,0,-1.5),.70,true)
+
+func _make_market_pocket(p: Vector3, side: float) -> void:
+	var stand := p+Vector3(side*1.65,0,0)
+	_box(stand+Vector3(0,.48,0),Vector3(1.9,.96,3.0),TIMBER)
+	for sx: float in [-.84,.84]:
+		for zz: float in [-1.37,1.37]:
+			_box(stand+Vector3(sx,1.28,zz),Vector3(.12,2.56,.13),INK)
+	for j in range(7):
+		_box(stand+Vector3(0,2.58,(j-3)*.46),Vector3(2.45,.17,.48),Color("#c18e67") if j%2==0 else Color("#98625a"))
+	for j in range(4):
+		_put("cyl",stand+Vector3(-side*.32,1.14,(j-1.5)*.65),Vector3(.46,.32,.46),Color("#89634d") if j%2==0 else Color("#a5aa91"))
+		_ball(stand+Vector3(-side*.32,1.39,(j-1.5)*.65),Vector3(.24,.20,.24),GOLD)
+	# Pennant flags distinguish the old city even when looking along its road.
+	for z: float in [-2.6,2.6]:
+		var pole := stand+Vector3(-side*1.4,0,z)
+		_segment(pole,pole+Vector3(0,3.15,0),.10,TIMBER)
+		_box(pole+Vector3(side*.40,2.45,0),Vector3(.85,1.12,.07),Color("#ac5a4d"))
+		_box(pole+Vector3(side*.4,2.12,-.05),Vector3(.63,.09,.035),GOLD)
+
+func _make_coast_pocket(p: Vector3, side: float) -> void:
+	# Deck boards, rope bollards and stacked fish crates make a working harbour.
+	var dock := p+Vector3(side*2.15,.12,0)
+	_box(dock,Vector3(4.0,.24,4.7),Color("#a18c6a"))
+	for j in range(7):
+		_box(dock+Vector3(0,.125,(j-3)*.63),Vector3(3.82,.020,.04),TIMBER)
+	for i in range(3):
+		var crate := dock+Vector3(side*.9,.42,(i-1)*1.39)
+		_box(crate,Vector3(1.1,.54,1.12),Color("#7e9291"))
+		_box(crate+Vector3(-side*.55,.05,0),Vector3(.05,.12,1.14),INK)
+		for j in range(2):
+			_ball(crate+Vector3(0,.38,(j-.5)*.38),Vector3(.72,.22,.31),Color("#84b0b6"))
+		var bollard := dock+Vector3(-side*1.65,0,(i-1)*1.9)
+		_segment(bollard,bollard+Vector3(0,.92,0),.19,coastal_paint(i))
+		if i<2:
+			_segment(bollard+Vector3(0,.73,0),bollard+Vector3(0,.73,1.9),.07,TIMBER)
+	var pole := dock+Vector3(side*1.1,0,1.6)
+	_segment(pole,pole+Vector3(0,3.0,0),.12,INK)
+	_box(pole+Vector3(-side*.52,2.42,0),Vector3(1.05,.83,.06),Color("#496f91"))
+	_box(pole+Vector3(-side*.52,2.42,-.04),Vector3(.88,.16,.04),WHITE)
+
+func coastal_paint(i: int) -> Color:
+	return Color("#587993") if i%2==0 else Color("#aac1bd")
+
+# A handful of stylised original 3D townspeople animate only while nearby.
+# There is no navigation/physics work and their movement never enters the road.
+var _residents: Array[Dictionary] = []
+var _resident_mats: Dictionary = {}
+
+func _resident_part(parent: Node3D, kind: String, pos: Vector3, size: Vector3, tint: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = _meshes[kind]
+	part.position = pos
+	part.scale = size
+	var key := tint.to_html()
+	if not _resident_mats.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = tint
+		material.roughness = .91
+		_resident_mats[key] = material
+	part.material_override = _resident_mats[key]
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.visibility_range_end = 64.0
+	parent.add_child(part)
+	return part
+
+func _make_resident(p: Vector3, index: int, tint: Color, clothing: Color) -> void:
+	var person := Node3D.new()
+	person.position = p
+	person.name = "Resident_%02d" % index
+	add_child(person)
+	var body := Node3D.new()
+	person.add_child(body)
+	var hair: Color = [Color("#403a34"),Color("#684d3b"),Color("#454343")][index%3]
+	_resident_part(body,"cyl",Vector3(0,.99,0),Vector3(.45,.57,.35),clothing)
+	_resident_part(body,"ball",Vector3(0,1.57,0),Vector3(.34,.39,.34),tint)
+	_resident_part(body,"ball",Vector3(0,1.69,-.035),Vector3(.37,.25,.32),hair)
+	_resident_part(body,"box",Vector3(.078,1.60,.163),Vector3(.035,.04,.024),INK)
+	_resident_part(body,"box",Vector3(-.078,1.60,.163),Vector3(.035,.04,.024),INK)
+	if index%3==0:
+		_resident_part(body,"cyl",Vector3(0,1.75,0),Vector3(.49,.08,.49),Color("#a99a75"))
+		_resident_part(body,"cyl",Vector3(0,1.84,0),Vector3(.30,.16,.30),Color("#a99a75"))
+	else:
+		_resident_part(body,"box",Vector3(.26,.84,-.018),Vector3(.18,.22,.18),Color("#9d7751"))
+	var limbs: Array[Node3D] = []
+	for side: float in [-1.0,1.0]:
+		var leg := Node3D.new()
+		leg.position = Vector3(side*.11,.74,0)
+		body.add_child(leg)
+		_resident_part(leg,"cyl",Vector3(0,-.28,0),Vector3(.16,.55,.18),Color("#4c5660"))
+		_resident_part(leg,"box",Vector3(0,-.61,.06),Vector3(.19,.12,.27),INK)
+		limbs.append(leg)
+		var arm := Node3D.new()
+		arm.position = Vector3(side*.26,1.28,0)
+		body.add_child(arm)
+		_resident_part(arm,"cyl",Vector3(0,-.21,0),Vector3(.14,.42,.14),clothing.darkened(.12))
+		_resident_part(arm,"ball",Vector3(0,-.44,0),Vector3(.15,.17,.15),tint)
+		limbs.append(arm)
+	_residents.append({"person":person,"base":p,"body":body,"limbs":limbs,"phase":float(index)*1.73,"walking":index%3!=0})
+
+func _make_residents() -> void:
+	var tones := [Color("#e3b69c"),Color("#c48c71"),Color("#ebbfa7")]
+	var shirts := [Color("#706e9f"),Color("#a76464"),Color("#527d83"),Color("#9a855b"),Color("#9a6c88")]
+	var positions := [
+		Vector3(-7.10,.09,-90),Vector3(7.12,.09,-73),Vector3(-46.0-4.8,.09,-16),Vector3(47.0+3.7,.09,31),
+		Vector3(-7.1,.09,80),Vector3(7.1,.09,137),Vector3(50.9,.09,193),
+		Vector3(-119.25,.09,-28),Vector3(-189.25,.09,26),Vector3(-130.7,.09,81),
+		Vector3(130.75,.09,-29),Vector3(200.7,.09,-25),Vector3(189.25,.09,82),Vector3(200.75,.09,193)
+	]
+	for i in range(positions.size()):
+		_make_resident(positions[i],i,tones[i%tones.size()],shirts[i%shirts.size()])
+
+func _animate_residents() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for entry: Dictionary in _residents:
+		var person: Node3D = entry.person
+		var anchor: Vector3 = entry.base
+		if cam.global_position.distance_squared_to(anchor)>4356.0:
+			person.hide()
+			continue
+		person.show()
+		var phase: float = entry.phase
+		var walking: bool = entry.walking
+		var t := _clock_time*.48+phase
+		var wave := sin(t)
+		person.position.z = anchor.z+wave*1.9 if walking else anchor.z
+		person.rotation.y = (0.0 if cos(t)>=0.0 else PI) if walking else phase
+		var body: Node3D = entry.body
+		var speed_factor := absf(cos(t)) if walking else .08
+		var swing := sin(_clock_time*4.6+phase)*.29*speed_factor
+		body.position.y = absf(swing)*.12
+		var limbs: Array = entry.limbs
+		for i in range(limbs.size()):
+			var limb: Node3D = limbs[i]
+			limb.rotation.x = swing if i==0 or i==3 else -swing
