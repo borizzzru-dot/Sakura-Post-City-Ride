@@ -30,6 +30,9 @@ func _run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await capture("menu")
+	root.size = Vector2i(1600,720)
+	await capture("menu-ultrawide")
+	root.size = Vector2i(1280,720)
 	game.hud.menu_start_button.emit_signal("pressed")
 	await capture("ride")
 	game.rig.set_view("front")
@@ -44,6 +47,14 @@ func _run() -> void:
 		await physics_frame
 	await capture("delivery")
 	check_visual()
+	for district in range(1,4):
+		for anchor: Node in game.markers:
+			if int(anchor.get_meta("district",0)) != district:
+				continue
+			game.rider.place_at((anchor as Node3D).global_position+Vector3(0.0,.04,-2.0),0.0)
+			game.rig.snap()
+			await capture("district-%d" % district)
+			break
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)

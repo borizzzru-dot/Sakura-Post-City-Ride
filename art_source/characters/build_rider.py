@@ -2,7 +2,7 @@
 Blender 4.3.2; run: blender -b --python build_rider.py -- /output/directory
 All mesh geometry and palette created here. User-provided visual reference is interpreted as custom geometry; no
 reference pixels, downloaded models, literal logos or weapons are embedded. Godot coordinates (x right, y up, z front) converted
-to Blender (x, -z, y) and exported Y up. Seat pivot (0,0,0).
+to Blender (x, -z, y) and exported Y up. Standing hip pivot (0,0,0).
 """
 import bpy, math, sys, os, json, random
 from mathutils import Vector
@@ -174,7 +174,7 @@ def ribbon(name,path,width,ma,parent=ROOT,front=True,steps=16):
 # Body: shaped tailored garment, not primitive limbs or uncovered anatomy.
 loft('Tailored jacket',[(.071,.138,.093,-.003),(.098,.131,.087,.001),(.139,.107,.069,.007),(.19,.106,.073,.015),(.29,.130,.086,.021),(.365,.145,.075,.025),(.404,.14,.066,.030),(.444,.068,.046,.034),(.461,.047,.039,.036)],'jacket',steps=32,n=48)
 loft('Opaque safety shorts seat',[( -.055,.105,.079,.014),(-.025,.139,.091,.005),(.03,.142,.096,.005),(.064,.121,.079,.004),(.107,.111,.073,.005)],'navy',n=36,steps=14)
-# Sculpted pleats drape across thighs in the seated riding pose. Thick double
+# Standing pleats over opaque safety shorts. Thick double
 # wall fabric avoids backface holes; opaque safety shorts guarantee coverage.
 def skirt_shell():
     n=120;steps=11;v=[];f=[]
@@ -184,18 +184,18 @@ def skirt_shell():
         for k in range(n):
             t=2*pi*k/n;front=max(0,cos(t));back=max(0,-cos(t))
             # hem is high/forward over bent thighs, lower at sides; full coverage
-            w=.137+(.232-.137)*u**.54
-            dep=.095+(.161-.095)*u**.60 + .111*front*u**.84
-            cy=.079+(-.034+.027*front+.018*back-.079)*u
+            w=.137+(.190-.137)*u**.54
+            dep=.095+(.117-.095)*u**.60 + .024*front*u**.84
+            cy=.079+(-.135+.014*front+.010*back-.079)*u
             phase=(k%6)/6.0
             ridge=.82*sin(2*pi*phase)+.18*sin(4*pi*phase)
             amp=(.001+.011*u**1.2)*ridge
-            z=.010+(dep+amp)*cos(t)+.035*front*u
+            z=.010+(dep+amp)*cos(t)+.012*front*u
             x=(w+amp)*sin(t)
             v.append((x,cy+.003*ridge*u,z))
     for j in range(steps):
         for k in range(n):a=j*n+k;bb=j*n+(k+1)%n;f.append((a,bb,bb+n,a+n))
-    o=mesh('Seated hand-sculpted pleated skirt',v,f,'skirt',ROOT,smooth=False)
+    o=mesh('Standing hand-sculpted pleated skirt',v,f,'skirt',ROOT,smooth=False)
     # Weighted normals produce softened folded panels; true thick textile.
     o.data.materials.append(M['skirtshade'])
     for j in range(steps):
@@ -232,36 +232,29 @@ for zz in [-1,1]:
     line('Pocket flap',[(zz*.049,.286,.102),(zz*.078,.289,.104),(zz*.106,.286,.102)],.0017,'jacketshadow')
     bevelbox('Pocket snap',(zz*.078,.279,.104),(.009,.009,.004),'gold',bevel=.002)
     line('Side seam',[(zz*.111,.09,.046),(zz*.103,.17,.048),(zz*.122,.31,.061),(zz*.14,.37,.054)],.0016,'jacketshadow')
-    # continuous seat-to-knee and calf mesh, closes in boots
-    # Actual seated adult anatomy: upper thigh, knee and calf shape, covered
-    # by opaque shorts and pleated skirt above; knee socks below.
-    tube('Sculpted visible thigh and knee '+str(zz),[(zz*.115,-.060,.161),(zz*.133,-.111,.235),(zz*.138,-.171,.332),(zz*.145,-.245,.315)],[(.059,.059),(.060,.059),(.052,.051),(.050,.047)],'skin',sides=29,steps=28)
-    tube('Opaque safety shorts leg '+str(zz),[(zz*.084,.028,.018),(zz*.103,-.024,.113),(zz*.115,-.062,.164)],[(.076,.079),(.073,.069),(.061,.061)],'navy',sides=24,steps=22)
-    # Opaque shorts are intentionally concealed under draped skirt when possible.
-    tube('White knee sock '+str(zz),[(zz*.145,-.244,.315),(zz*.145,-.305,.286),(zz*.147,-.409,.239),(zz*.146,-.514,.212),(zz*.145,-.583,.212),(zz*.145,-.626,.219)],[(.052,.049),(.046,.043),(.042,.039),(.035,.035),(.031,.033),(.030,.031)],'sock',sides=28,steps=30)
-    tube('Sock ribbed top '+str(zz),[(zz*.145,-.244,.315),(zz*.145,-.258,.31),(zz*.145,-.271,.304)],[(.053,.050),(.053,.050),(.051,.048)],'sockshade',sides=28,steps=7)
-    for i in range(14):
-        t=2*pi*i/14;x=zz*.144+.051*cos(t);z=.312+.048*sin(t)
-        line('Sock knit rib',[(x,-.244,z),(x,-.264,z-.007)],.0007,'sock')
-    # Sculpted low-cut leather loafer. White sock remains visible above vamp.
-    def shoe_surface(name,keys,material):
-        v=[];f=[];n=22;steps=19
-        for j in range(steps+1):
-            z=keys[0][0]+(keys[-1][0]-keys[0][0])*j/steps
-            w,h,cy=interpolate(keys,z)
-            for k in range(n):
-                t=2*pi*k/n; yy=cy+h*sin(t);v.append((zz*.145+w*cos(t),max(-.665,yy),z))
-        for j in range(steps):
-            for k in range(n):a=j*n+k;bb=j*n+(k+1)%n;f.append((a,bb,bb+n,a+n))
-        f.extend([tuple(reversed(range(n))),tuple(steps*n+k for k in range(n))])
-        return mesh(name+' '+str(zz),v,f,material)
-    shoe_surface('Sculpted loafer upper',[(.171,.015,.026,-.630),(.184,.04,.038,-.624),(.213,.047,.045,-.620),(.257,.047,.038,-.626),(.307,.046,.028,-.636),(.346,.04,.019,-.642),(.373,.01,.008,-.647)],'shoe')
-    shoe_surface('Loafer rounded outsole',[(.168,.013,.005,-.666),(.184,.043,.011,-.664),(.216,.05,.013,-.664),(.31,.05,.013,-.664),(.347,.044,.012,-.664),(.375,.01,.006,-.664)],'sole')
-    # Metal-free classic loafer bar, toe cap seam and low heel
-    bevelbox('Loafer penny strap',(zz*.145,-.596,.266),(.077,.009,.029),'shoeshade',bevel=.004)
-    line('Loafer vamp seam',[(zz*.112,-.619,.271),(zz*.111,-.623,.309),(zz*.127,-.634,.349),(zz*.145,-.638,.36),(zz*.163,-.634,.349),(zz*.179,-.623,.309),(zz*.178,-.619,.271)],.0018,'shoeshade',steps=20)
-    bevelbox('Loafer heel',(zz*.145,-.657,.193),(.074,.014,.045),'sole',bevel=.006)
+    # Independent rigid mesh segments joined by overlapped curved anatomical forms.
+    # Game solves a two-link knee, both segment lengths 0.43m.
+    hx=zz*.077; hy=-.025
+    prefix='Left' if zz==1 else 'Right'
+    thigh=empty(prefix+'Thigh',(hx,hy,0))
+    shin=empty(prefix+'Shin',(hx,hy-.43,0))
+    foot=empty(prefix+'Foot',(hx,hy-.86,0))
+    bpy.context.view_layer.update()
+    tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.153,0)],[.076,.068,.057],'navy',thigh,sides=30,steps=18)
+    tube('Anatomical thigh '+prefix,[(hx,hy-.135,0),(hx,hy-.25,.001),(hx,hy-.35,.004),(hx,hy-.43,0)],[.058,.056,.049,.048],'skin',thigh,sides=34,steps=24)
+    ell('Knee '+prefix,(hx,hy-.43,0),(.048,.050,.048),'skin',thigh,seg=26,rings=17)
+    tube('White knee sock '+prefix,[(hx,hy-.43,0),(hx,hy-.48,0),(hx,hy-.57,-.007),(hx,hy-.67,.005),(hx,hy-.78,.004),(hx,hy-.86,0)],[.049,.048,.045,.043,.031,.030],'sock',shin,sides=32,steps=30)
+    tube('Ribbed sock hem '+prefix,[(hx,hy-.455,0),(hx,hy-.482,0)],[.052,.051],'sockshade',shin,sides=28,steps=6)
+    for rib in range(14):
+        a=rib*2*pi/14
+        line('Sock vertical knit',[(hx+.052*cos(a),hy-.455,.052*sin(a)),(hx+.051*cos(a),hy-.480,.051*sin(a))],.0008,'sock',shin)
+    fy=hy-.86
+    ell('Sculpted riding loafer', (hx,fy-.015,.048),(.049,.040,.101),'shoe',foot,seg=28,rings=20)
+    bevelbox('Loafer layered outsole',(hx,fy-.047,.045),(.102,.017,.193),'sole',foot,bevel=.008)
+    bevelbox('Loafer penny strap',(hx,fy+.012,.062),(.078,.014,.034),'shoeshade',foot,bevel=.004)
+    line('Toe seam',[(hx-.038,fy-.01,.095),(hx,fy+.002,.134),(hx+.038,fy-.01,.095)],.002,'shoeshade',foot)
     # Sleeves with bend at elbow and articulated glove grip
+    arm_existing=set(scene.objects)
     tube('Continuous jacket sleeve '+str(zz),[(zz*.128,.378,.022),(zz*.177,.35,.086),(zz*.226,.279,.179),(zz*.257,.267,.26),(zz*.26,.303,.35),(zz*.257,.368,.45),(zz*.251,.428,.55)],[(.06,.058),(.058,.05),(.047,.043),(.043,.041),(.042,.04),(.036,.035),(.032,.032)],'jacket',sides=25,steps=36)
     # sleeve accent at wrist, small offset strip and cuff
     tube('Uniform navy cuff '+str(zz),[(zz*.253,.409,.514),(zz*.251,.428,.547),(zz*.25,.442,.572)],[(.036,.036),(.034,.034),(.030,.031)],'navy',sides=22,steps=10)
@@ -277,6 +270,14 @@ for zz in [-1,1]:
         tube('Gripping finger',[(xx,.461,.621),(xx,.454,.635),(xx,.434,.636),(xx,.425,.621),(xx,.436,.605)],[.008,.008,.0075,.0065,.006],'glove',sides=10,steps=10)
     tube('Gloved thumb',[(zz*.225,.45,.585),(zz*.215,.436,.599),(zz*.222,.429,.619)],[.011,.009,.008],'glove',sides=11,steps=8)
     line('Glove back seam',[(zz*.234,.475,.593),(zz*.249,.479,.605),(zz*.268,.473,.615)],.0010,'gloveshade')
+    # Lower grip from seated moped height to upright scooter bar height.
+    for ob in [o for o in scene.objects if o not in arm_existing and o.type=='MESH']:
+        for vx in ob.data.vertices:
+            w=ob.matrix_world @ vx.co
+            # Blender -Y corresponds to front (+Z in Godot).
+            amount=max(0,min(1,(-w.y-.10)/.50))
+            w.z-=.160*amount
+            vx.co=ob.matrix_world.inverted() @ w
     # shoulder embroidered logo panel in dark teal, stitched decorative edge
     ell('Shoulder badge',(zz*.187,.35,.052),(.007,.028,.024),'teal',seg=14,rings=8)
     ell('Shoulder badge center',(zz*.192,.35,.052),(.005,.015,.013),'gold',seg=12,rings=7)
@@ -318,7 +319,7 @@ def face_z(x,y):
 def sculp(x,y,t,z):
     return z+bump(x,y)*max(0,cos(t))**3
 # Fine enough mesh to capture nose and contour, point tint blush gradient.
-v=[];f=[];colors=[];n=68;steps=43
+v=[];f=[];colors=[];n=88;steps=56
 skin=col('F5C8B0');bl=col('EE9E9B')
 for j in range(steps+1):
     y=PROFILE[0][0]+(PROFILE[-1][0]-PROFILE[0][0])*j/steps
@@ -372,8 +373,8 @@ for sx in [-1,1]:
     ellipse_patch('Iris sea glass',ix,iy,.0127,.0118,lambda x,y:eyesurf(sx,x,y)+.00125,'iris')
     # Irises feature faint radial flecks, multi-layer pupil and painted depth
     V=[];F=[]
-    for n0 in range(48):
-        aa=2*pi*n0/48;rr=.0098+.0015*sin(n0*4.1);aa2=aa+.045
+    for n0 in range(72):
+        aa=2*pi*n0/72;rr=.0098+.0015*sin(n0*4.1);aa2=aa+.045
         for rr0,tt in [(.007,aa),(rr,aa2),(rr,aa2+.035),(.007,aa+.023)]:
             xx=ix+rr0*cos(tt);yy=iy+rr0*.98*sin(tt);V.append((xx,yy,eyesurf(sx,xx,yy)+.0017))
         F.append(tuple(range(len(V)-4,len(V))))
@@ -642,7 +643,7 @@ for (pn,group),items in batch_groups.items():
     bpy.context.view_layer.objects.active=items[0]
     if len(items)>1:bpy.ops.object.join()
     o=bpy.context.object;o.name=pn+'_'+group+'_batch';o.select_set(False)
-# Small explicit loop clip: the seated rider glances and ponytail softly sways.
+# Small explicit loop clip: the standing rider glances and ponytail softly sways.
 # Hands stay in fixed ride grip; gameplay owns whole-rider/scooter lean.
 scene.render.fps=30;scene.frame_start=1;scene.frame_end=91
 for frame,head_y,head_x,hair in [(1,0,0,0),(23,-1.5,1.0,2.7),(46,0,0,0),(69,1.5,-1.0,-2.7),(91,0,0,0)]:
@@ -659,7 +660,7 @@ for o in scene.objects:o.select_set(o.type in ['EMPTY','MESH'])
 bpy.context.view_layer.objects.active=ROOT
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'sakura_rider.glb'),export_format='GLB',use_selection=True,export_yup=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_frame_range=True,export_apply=False)
 # Report actual triangle/surface counts from generated mesh.
-stats={'meshes':0,'vertices':0,'triangles':0,'material_slots':0,'materials':[],'axis':'Godot +Y up, +Z forward','seat_origin':[0,0,0],'age':24}
+stats={'meshes':0,'vertices':0,'triangles':0,'material_slots':0,'materials':[],'axis':'Godot +Y up, +Z forward','hip_origin':[0,0,0],'age':24}
 for o in scene.objects:
     if o.type=='MESH':
         o.data.calc_loop_triangles();stats['meshes']+=1;stats['vertices']+=len(o.data.vertices);stats['triangles']+=len(o.data.loop_triangles);stats['material_slots']+=len(o.data.materials)
@@ -677,14 +678,14 @@ area('Warm key',(-1.6,2.3,2.7),(0,.3,0),155,(1,.86,.79),2.0)
 area('Cool fill',(1.8,1.0,2.0),(0,.3,0),95,(.78,.91,1),2.5)
 area('Coral rim',(0,1.8,-1.4),(0,.3,0),145,(1,.65,.55),1.5)
 # Save editable .blend source after studio setup but export contains only game asset.
-scene.render.engine='CYCLES';scene.cycles.samples=72;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=20;scene.cycles.use_denoising=False
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.image_settings.file_format='PNG';scene.render.resolution_percentage=100
-scene.render.resolution_x=820;scene.render.resolution_y=820
+scene.render.resolution_x=800;scene.render.resolution_y=800
 scene.camera=camera('Portrait front',(.12,.68,2.5),(0,.665,.055),.41)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'sakura_rider.blend'), compress=True)
 scene.render.filepath=os.path.join(OUT,'rider_portrait.png');bpy.ops.render.render(write_still=True)
-scene.camera=camera('Three-quarter body', (2.3,.63,3.3),(0,.055,.12),1.76)
+scene.camera=camera('Three-quarter body', (2.3,.63,3.3),(0,-.04,.09),1.90)
 scene.render.resolution_x=950;scene.render.resolution_y=950;scene.render.filepath=os.path.join(OUT,'rider_three_quarter.png');bpy.ops.render.render(write_still=True)
-scene.camera=camera('Rear suited courier',(-2.8,.50,-3.1),(0,.075,.12),1.76)
+scene.camera=camera('Rear suited courier',(-2.8,.50,-3.1),(0,-.04,.09),1.90)
 scene.render.resolution_x=850;scene.render.resolution_y=850;scene.render.filepath=os.path.join(OUT,'rider_rear.png');bpy.ops.render.render(write_still=True)

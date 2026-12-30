@@ -2,7 +2,7 @@ name: Android APK and game QA
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "candidate/**"]
   workflow_dispatch:
     inputs:
       signed_release:
@@ -61,11 +61,11 @@ jobs:
             build/Sakura-Post-QA.json
           if-no-files-found: error
           retention-days: 7
-      - name: Export production APK without a signing key (trusted main only)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Export unsigned production APK
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/candidate/'))
         run: bash scripts/ci/export_android.sh unsigned
       - name: Retain unsigned production APK (NOT INSTALLABLE, owner signs separately)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/candidate/'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sakura-android-UNSIGNED-production-not-installable
@@ -86,6 +86,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  publish-visual-evidence:
+    if: startsWith(github.ref, 'refs/heads/candidate/')
+    needs: build-qa
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: sakura-game-qa-evidence
+          path: evidence
+      - name: Publish actual candidate render PNGs (separate evidence-only branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s evidence/screenshots/menu.png
+          mkdir proof
+          cp evidence/screenshots/*.png proof/
+          cd proof
+          git init
+          git config user.name "Sakura QA"
+          git config user.email "actions@github.invalid"
+          git add -- '*.png'
+          git commit -m "Actual Godot render of ${GITHUB_SHA}"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=Authorization: Basic $auth" push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/evidence/sakura-v110-${GITHUB_RUN_ID}"
+  
   emulator-qa:
     needs: build-qa
     runs-on: ubuntu-24.04

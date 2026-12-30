@@ -26,7 +26,7 @@ func _ready() -> void:
 	camera.current = true
 	camera.fov = 62.0
 	camera.near = 0.12
-	camera.far = 250.0
+	camera.far = 350.0
 	arm.add_child(camera)
 
 func follow(value: PostalScooter) -> void:
@@ -56,7 +56,7 @@ func _target_yaw() -> float:
 
 func _target_pitch() -> float:
 	if view_mode == "hero":
-		return -0.27
+		return -0.14
 	if view_mode == "front":
 		return -0.30
 	if view_mode == "wide":
@@ -65,7 +65,7 @@ func _target_pitch() -> float:
 
 func _target_length() -> float:
 	if view_mode == "hero":
-		return 3.1
+		return 2.7
 	if view_mode == "front":
 		return 3.3
 	if view_mode == "wide":
@@ -76,7 +76,7 @@ func _target_pos() -> Vector3:
 	var p: Vector3 = subject.global_position + Vector3(0.0, 1.30, 0.0)
 	if view_mode == "hero":
 		# Offset composition leaves room for left-side menu; no cropping face.
-		p += subject.forward_vector() * 0.06 + Vector3(0.0,0.15,0.0)
+		p += subject.forward_vector() * 0.06 + Vector3(0.0,0.21,0.0)
 	return p
 
 func snap() -> void:
@@ -86,7 +86,7 @@ func snap() -> void:
 	rotation.y = _target_yaw()
 	pivot.rotation.x = _target_pitch()
 	arm.spring_length = _target_length()
-	camera.h_offset = -1.05 if view_mode == "hero" else 0.0
+	camera.h_offset = -0.88 if view_mode == "hero" else 0.0
 
 func _physics_process(delta: float) -> void:
 	if subject == null:
@@ -96,5 +96,5 @@ func _physics_process(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw(), 1.0 - exp(-5.5 * delta))
 	pivot.rotation.x = lerpf(pivot.rotation.x, _target_pitch(), weight)
 	arm.spring_length = lerpf(arm.spring_length, _target_length(), weight)
-	var offset: float = -1.05 if view_mode == "hero" else 0.0
+	var offset: float = -0.88 if view_mode == "hero" else 0.0
 	camera.h_offset = lerpf(camera.h_offset, offset, weight)

@@ -39,9 +39,9 @@ func _initialize() -> void:
 	root.add_child.call_deferred(n)
 	await process_frame
 	traverse(n)
-	assert(meshes >= 5 and meshes <= 9 and tris >= 28000 and tris <= 47000)
+	assert(meshes >= 11 and meshes <= 35 and tris >= 32000 and tris <= 75000)
 	assert(color_surfaces == surfaces and palette_materials.size() == 3)
-	assert(bounds.position.y < -0.59 and bounds.end.y > 0.75 and bounds.end.z > 0.60)
+	assert(bounds.position.y < -0.8 and bounds.end.y > 0.75 and bounds.end.z > 0.60)
 	assert(player != null and player.has_animation("RideIdle"))
 	var clip: Animation = player.get_animation("RideIdle")
 	assert(clip.get_track_count() == 2 and clip.length > 3.0)
@@ -52,5 +52,25 @@ func _initialize() -> void:
 	var pose_before := head.transform
 	player.advance(0.8)
 	assert(not pose_before.is_equal_approx(head.transform))
+	for side in ["Left", "Right"]:
+		for segment in ["Thigh", "Shin", "Foot"]:
+			assert(n.find_child(side + segment, true, false) != null)
+	var controller := PostalScooter.new()
+	root.add_child(controller)
+	controller.set_physics_process(false)
+	controller.speed = 3.0
+	controller.kick_phase = 0.18
+	controller._pose_legs(1.0)
+	var left: Node3D = controller.leg_nodes["LeftFoot"]
+	var right: Node3D = controller.leg_nodes["RightFoot"]
+	var left_position: Vector3 = left.position
+	var right_before: Vector3 = right.position
+	controller.kick_phase = 0.56
+	controller._pose_legs(1.0)
+	assert(left.position.is_equal_approx(left_position) and right.position.z < right_before.z - 0.20)
+	assert(absf(right.position.y + 0.802) < 0.025)
+	assert(controller.front_wheel != null and controller.rear_wheel != null)
+	assert(is_equal_approx(controller.WHEEL_RADIUS, 0.13))
+	controller.free()
 	print("HERO_ART PASS meshes=%d triangles=%d surfaces=%d idle=%.3fs bounds=%s" % [meshes, tris, surfaces, clip.length, str(bounds)])
 	quit()

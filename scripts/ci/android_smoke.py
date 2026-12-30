@@ -86,7 +86,28 @@ def main(args):
         marker("SAKURA_QA_MENU_READY")
         time.sleep(4)
         menu = screenshot("01-menu")
-        touch(menu, .20, .61)
+        # Locate the distinct gold primary button on the left menu, rather
+        # than using stale coordinates that could tap a different mode.
+        scan = menu.resize((320, 180))
+        hits = []
+        for y in range(8, 172):
+            line = []
+            for x in range(12, 142):
+                r,g,b = scan.getpixel((x,y))
+                if r > 190 and 120 < g < 230 and b < 170 and r > g and g-b > 40:
+                    line.append(x)
+            if len(line) >= 70:
+                hits.append((y,line))
+        require(len(hits)>=4, "Primary story button not found on menu")
+        groups = []
+        for entry in hits:
+            if not groups or entry[0] > groups[-1][-1][0]+1:
+                groups.append([])
+            groups[-1].append(entry)
+        target = max(groups, key=len)
+        require(len(target)>=4,"No solid primary button visible")
+        mid=target[len(target)//2]
+        touch(menu,(min(mid[1])+max(mid[1]))/640,mid[0]/180)
         marker("SAKURA_QA_START_RIDE")
         time.sleep(4)
         game = screenshot("02-ride")

@@ -3,10 +3,16 @@ extends Node3D
 ## A single collision body and spatially bucketed, vertex-coloured MultiMeshes
 ## make hundreds of architectural details cheaper than individual draw calls.
 
-const WEST := -90.0
-const EAST := 90.0
+const WEST := -240.0
+const EAST := 240.0
 const SOUTH := -110.0
-const NORTH := 110.0
+const NORTH := 270.0
+const CORE_WEST := -90.0
+const CORE_EAST := 90.0
+const CORE_NORTH := 110.0
+const FULL_ROAD_X := [-195.0,-125.0,-45.0,0.0,45.0,125.0,195.0]
+const FULL_ROAD_Z := [-55.0,0.0,55.0,110.0,165.0,220.0]
+const DISTRICT_NAMES := ["Почтовый квартал","Садовые холмы","Старый город","Морская гавань"]
 const ROAD_X := [-45.0, 0.0, 45.0]
 const ROAD_Z := [-55.0, 0.0, 55.0]
 const ASPHALT := Color("#5c6973")
@@ -47,7 +53,12 @@ func _ready() -> void:
 	_make_neighborhood()
 	_make_street_furniture()
 	_make_canalside()
+	_make_expanded_streets()
+	_make_road_details()
+	_make_districts()
+	_make_north_canal()
 	_make_background()
+	_make_ambient_details()
 	_make_spawn()
 	_flush_batches()
 
@@ -144,8 +155,10 @@ func _flush_batches() -> void:
 		mi.multimesh = mm
 		mi.material_override = _mat
 		# Low-cost directional shadows; disable on very distant hills only.
-		if key.begins_with("flat_") or (key.begins_with("ball") and absf(transforms[0].origin.z) > 140.0):
+		if key.begins_with("flat_") or (key.begins_with("ball") and (absf(transforms[0].origin.z) > 280.0 or absf(transforms[0].origin.x) > 245.0)):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# Spatially partitioned groups keep draw calls and offscreen detail bounded.
+		# No range cutoff on road or landmarks, avoiding visible terrain popping.
 		render_root.add_child(mi)
 
 func _surface_rect(x0: float, x1: float, z0: float, z1: float, top: float, thick: float, color: Color, collision: bool = false) -> void:
@@ -156,22 +169,20 @@ func _surface_rect(x0: float, x1: float, z0: float, z1: float, top: float, thick
 		_collide(center, size)
 
 func _make_terrain() -> void:
-	# The wider, non-drivable earth plane hides the horizon seam at the playable boundary.
-	_surface_rect(-190.0,190.0,-190.0,190.0,-1.0,0.8,Color("#80a386"))
-	# Canal cutout x=76..84; the player floor is exactly y=0.
-	_surface_rect(WEST, 76.0, SOUTH, NORTH, 0.0, 0.7, GROUND, true)
-	_surface_rect(84.0, EAST, SOUTH, NORTH, 0.0, 0.7, GROUND, true)
-	_surface_rect(76.0, 84.0, SOUTH, NORTH, -0.48, 0.28, Color("#5c9ba9"))
-	_surface_rect(74.8, 76.0, SOUTH, NORTH, 0.06, 0.48, Color("#afa293"))
-	_surface_rect(84.0, 85.0, SOUTH, NORTH, 0.06, 0.48, Color("#afa293"))
-	# Boundaries keep the drivable area coherent while the world continues visually.
-	_collide(Vector3(WEST-0.25, 1.1, 0), Vector3(0.5,2.2,220))
-	_collide(Vector3(EAST+0.25, 1.1, 0), Vector3(0.5,2.2,220))
-	_collide(Vector3(0, 1.1, SOUTH-0.25), Vector3(180,2.2,0.5))
-	_collide(Vector3(0, 1.1, NORTH+0.25), Vector3(180,2.2,0.5))
-	# Small landscaped ground islands occupying no road space.
+	# Continuous collision floor except the canal; new districts share the original street network.
+	_surface_rect(-355, 240,-225,400,-0.92,0.82,Color("#9bb597"))
+	_surface_rect(240,430,-260,450,-0.50,0.28,Color("#5c96b2"))
+	_surface_rect(WEST,76.0,SOUTH,NORTH,0.0,0.7,GROUND,true)
+	_surface_rect(84.0,EAST,SOUTH,NORTH,0.0,0.7,GROUND,true)
+	_surface_rect(76.0,84.0,SOUTH,NORTH,-0.48,0.28,Color("#5c9ba9"))
+	_surface_rect(74.8,76.0,SOUTH,NORTH,0.06,0.48,Color("#afa293"))
+	_surface_rect(84.0,85.0,SOUTH,NORTH,0.06,0.48,Color("#afa293"))
+	_collide(Vector3(WEST-.25,1.1,(SOUTH+NORTH)/2.0),Vector3(.5,2.2,NORTH-SOUTH))
+	_collide(Vector3(EAST+.25,1.1,(SOUTH+NORTH)/2.0),Vector3(.5,2.2,NORTH-SOUTH))
+	_collide(Vector3(0,1.1,SOUTH-.25),Vector3(EAST-WEST,2.2,.5))
+	_collide(Vector3(0,1.1,NORTH+.25),Vector3(EAST-WEST,2.2,.5))
 	for p in [Vector2(-79,-83),Vector2(-79,-28),Vector2(-79,28),Vector2(-79,84),Vector2(69,-86),Vector2(69,-28),Vector2(69,29),Vector2(69,83)]:
-		_surface_rect(p.x-5, p.x+5, p.y-17, p.y+17, 0.035, 0.08, GRASS)
+		_surface_rect(p.x-5,p.x+5,p.y-17,p.y+17,0.035,0.08,GRASS)
 
 func _road_half(x: float) -> float:
 	return 5.5 if is_zero_approx(x) else 4.5
@@ -186,7 +197,7 @@ func _make_streets() -> void:
 	# Drive surfaces only visual: avoid tiny raised curb collision on scooter tyres.
 	for x: float in ROAD_X:
 		var h := _road_half(x)
-		_surface_rect(x-h, x+h, SOUTH, NORTH, 0.033, 0.036, ASPHALT)
+		_surface_rect(x-h, x+h, SOUTH, CORE_NORTH, 0.033, 0.036, ASPHALT)
 		for z: float in range(-102, 106, 8):
 			if not _near_cross(z, ROAD_Z, 8.0):
 				_box(Vector3(x, 0.040, z), Vector3(0.13,0.016,3.2), ROAD_DASH)
@@ -203,7 +214,7 @@ func _make_streets() -> void:
 					_box(Vector3(sx,0.096,zz),Vector3(2.3,0.011,0.035),Color("#b5aa9e"))
 	for z: float in ROAD_Z:
 		# Transverse strips meet the longitudinal strips without overlapping faces.
-		for run: Array in [[WEST,-49.5],[-40.5,-5.5],[5.5,40.5],[49.5,EAST]]:
+		for run: Array in [[CORE_WEST,-49.5],[-40.5,-5.5],[5.5,40.5],[49.5,CORE_EAST]]:
 			_surface_rect(run[0],run[1],z-4.5,z+4.5,0.033,0.036,ASPHALT)
 		# Bridges exactly align with horizontal carriageways.
 		_surface_rect(76.0,84.0,z-6.9,z+6.9,0.0,0.64,Color("#bdb4a7"),true)
@@ -361,13 +372,14 @@ func _house(origin: Vector3, yaw: float, w: float, d: float, h: float, wall: Col
 	# Path from door to sidewalk, low front stones.
 	_detail(origin,yaw,Vector3(-w*.18,0.052,fz+1.4),Vector3(2.05,0.05,2.70),Color("#d5c7b0"))
 
-func _delivery(id: String, display_name: String, x: float, z: float) -> void:
+func _delivery(id: String, display_name: String, x: float, z: float, district: int = 0) -> void:
 	var node := Marker3D.new()
 	node.name = "Delivery_"+id
 	node.position = Vector3(x,0,z)
 	node.set_meta("delivery_id",id)
 	node.set_meta("delivery_name",display_name)
 	node.set_meta("display_name",display_name)
+	node.set_meta("district",district)
 	node.add_to_group("delivery_point")
 	add_child(node)
 	delivery_points.append(node)
@@ -568,7 +580,7 @@ func _make_park(p: Vector3) -> void:
 
 func _make_canalside() -> void:
 	# Railings prevent rolling into the water; leave exactly three bridge openings.
-	var intervals := [[-110.0,-62.0],[-48.0,-7.0],[7.0,48.0],[62.0,110.0]]
+	var intervals := [[-110.0,-62.0],[-48.0,-7.0],[7.0,48.0],[62.0,103.0]]
 	for x: float in [75.8,84.2]:
 		for ab: Array in intervals:
 			var za: float = ab[0]; var zb: float = ab[1]
@@ -605,27 +617,24 @@ func _make_canalside() -> void:
 		_lamp(Vector3(73.4,0,zz-4.0))
 
 func _make_background() -> void:
-	# Layered low-poly hills, deliberately beyond the playable bounds.
+	# Mountains frame the inland districts; open water on the eastern horizon.
 	for data in [
-		[Vector3(-116,-8,-126),Vector3(105,46,95),Color("#75968f")],
-		[Vector3(-25,-7,-152),Vector3(120,58,89),Color("#8dab97")],
-		[Vector3(80,-8,-151),Vector3(125,67,100),Color("#7e9e92")],
-		[Vector3(144,-9,-52),Vector3(95,48,180),Color("#a1b49a")],
-		[Vector3(-145,-9,52),Vector3(95,57,145),Color("#87a391")],
-		[Vector3(60,-10,151),Vector3(177,37,84),Color("#a1b49b")],
-		[Vector3(-83,-9,148),Vector3(120,51,80),Color("#92aa91")]
+		[Vector3(-265,-10,-170),Vector3(115,65,140),Color("#859d8d")],
+		[Vector3(-285,-10,18),Vector3(98,72,220),Color("#799a8b")],
+		[Vector3(-285,-12,193),Vector3(98,65,190),Color("#92ad98")],
+		[Vector3(-165,-10,341),Vector3(195,75,115),Color("#7f9f91")],
+		[Vector3(15,-14,350),Vector3(195,87,130),Color("#a1b7a8")],
+		[Vector3(153,-12,334),Vector3(140,65,115),Color("#8aad9c")]
 	]:
 		_ball(data[0],data[1],data[2])
-	for z in range(-102,106,15):
-		_tree(Vector3(-87,0,z),size_scale(0.74,1.13),z%2==0)
-	# Soft visual closure at each road end; the physical bounds remain unchanged.
-	for road_x: float in ROAD_X:
-		for end_z: float in [-116.0,116.0]:
-			for offset: float in [-3.0,0.0,3.0]:
-				_tree(Vector3(road_x + offset,-0.8,end_z),size_scale(0.85,1.17),true)
-	for x in range(-78,74,18):
-		if not _near_cross(x,ROAD_X,8):
-			_tree(Vector3(x,0,108),size_scale(.8,1.06),true)
+	for x in range(-230,235,19):
+		if not _near_cross(x,FULL_ROAD_X,8) and x < 225:
+			_tree(Vector3(x,0,266),size_scale(.85,1.10),x%2==0)
+	for z in range(-100,263,19):
+		if not _near_cross(z,FULL_ROAD_Z,8):
+			_tree(Vector3(-236,0,z),size_scale(.85,1.12),z%2==0)
+	# A distant silhouette on the sea, entirely outside gameplay.
+	_ball(Vector3(385,-2,175),Vector3(90,13,60),Color("#82a49f"))
 
 func _make_spawn() -> void:
 	var spawn := Marker3D.new()
@@ -638,3 +647,336 @@ func _make_spawn() -> void:
 	for z: float in [-99.0,-96.0,-93.0]:
 		_box(Vector3(-7.05,0.11,z),Vector3(0.22,0.15,1.3),Color("#c4615d"))
 	_mailbox(Vector3(-8.4,0,-95),PI/2,Vector3.ZERO,Color("#bf5557"))
+
+# --- New interconnected districts ---
+func _street_strip(x: float, z0: float) -> void:
+	var half := _road_half(x)
+	_surface_rect(x-half,x+half,z0,NORTH,.033,.036,ASPHALT)
+	for z in range(ceili(z0)+8,floori(NORTH),8):
+		if not _near_cross(float(z),FULL_ROAD_Z,8.5):
+			_box(Vector3(x,.041,z),Vector3(.14,.016,3.0),ROAD_DASH)
+	for side: float in [-1.0,1.0]:
+		var sx := x + side*(half+1.45)
+		var start := z0
+		var crossings: Array = FULL_ROAD_Z.duplicate()
+		crossings.append(NORTH+6.0)
+		for cross: float in crossings:
+			if cross < start:
+				continue
+			var finish := minf(cross-6.5,NORTH)
+			if finish > start:
+				_surface_rect(sx-1.35,sx+1.35,start,finish,.09,.11,PAVEMENT)
+				_box(Vector3(x+side*(half+.08),.10,(start+finish)/2.0),Vector3(.17,.14,finish-start),CURB)
+				for z in range(ceili(start)+4,floori(finish),7):
+					_box(Vector3(sx,.097,z),Vector3(2.5,.012,.035),CURB)
+			start = maxf(start,cross+6.5)
+			if start >= NORTH:
+				break
+
+func _cross_road(z: float, left: float, right: float, crossings: Array) -> void:
+	# Leave a gap at each longitudinal asphalt intersection to avoid z-fighting.
+	var start := left
+	for cross: float in crossings:
+		if cross >= left and cross < right:
+			var finish := cross-_road_half(cross)
+			if finish > start:
+				_surface_rect(start,finish,z-4.5,z+4.5,.033,.036,ASPHALT)
+			start = cross+_road_half(cross)
+	if right > start:
+		_surface_rect(start,right,z-4.5,z+4.5,.033,.036,ASPHALT)
+	for x in range(ceili(left)+6,floori(right)-3,8):
+		if not _near_cross(float(x),crossings,9.0):
+			_box(Vector3(x,.042,z),Vector3(3.0,.015,.13),ROAD_DASH)
+	for x: float in crossings:
+		if x < left or x >= right:
+			continue
+		for side: float in [-1.0,1.0]:
+			for i in range(-3,4):
+				var off := i*.93
+				_box(Vector3(x+off,.047,z+side*6.15),Vector3(.52,.013,2.15),WHITE)
+				_box(Vector3(x+side*(_road_half(x)+1.5),.044,z+off),Vector3(2.1,.013,.52),WHITE)
+
+func _make_expanded_streets() -> void:
+	for x: float in FULL_ROAD_X:
+		_street_strip(x,CORE_NORTH if x in ROAD_X else SOUTH)
+	for z: float in ROAD_Z:
+		_cross_road(z,WEST,CORE_WEST,[-195.0,-125.0])
+		_cross_road(z,CORE_EAST,EAST,[125.0,195.0])
+	for z: float in [110.0,165.0,220.0]:
+		_cross_road(z,WEST,EAST,FULL_ROAD_X)
+		_surface_rect(76.0,84.0,z-6.9,z+6.9,0.0,.64,Color("#bdb4a7"),true)
+	for x: float in FULL_ROAD_X:
+		for side: float in [-1.0,1.0]:
+			for z in range(-97,260,20):
+				if x in ROAD_X and z < 117:
+					continue
+				if _near_cross(float(z),FULL_ROAD_Z,11):
+					continue
+				var p := Vector3(x+side*(_road_half(x)+3.0),0,z)
+				if (z+97)%60 == 0:
+					_tree(p,size_scale(.8,1.03),x > -80 and x < 80)
+				else:
+					_lamp(p)
+					if (z+97)%40 == 20:
+						_bench(p+Vector3(0,0,3.5),PI/2)
+	# Cycles of curb paint, pedestrian access and district direction signs.
+	for p in [Vector3(-90,0,7.4),Vector3(90,0,7.4),Vector3(9,0,116.8)]:
+		_sign(p,0,Vector3(0,2.1,0),5.0,"ГОРОД • МАРШРУТЫ",Color("#547e8a"))
+		_segment(p,p+Vector3(0,2.3,0),.15,INK)
+
+func _make_north_canal() -> void:
+	for x: float in [75.8,84.2]:
+		for ab: Array in [[117.0,158.0],[172.0,213.0],[227.0,270.0]]:
+			var lo: float = ab[0]
+			var hi: float = ab[1]
+			_box(Vector3(x,.86,(lo+hi)/2),Vector3(.16,.17,hi-lo),TIMBER)
+			_box(Vector3(x,.42,(lo+hi)/2),Vector3(.14,.12,hi-lo),TIMBER)
+			for z in range(ceili(lo),floori(hi)+1,4):
+				_box(Vector3(x,.55,z),Vector3(.24,1.1,.24),TIMBER)
+			_collide(Vector3(x,.55,(lo+hi)/2),Vector3(.3,1.1,hi-lo))
+	for z: float in [110.0,165.0,220.0]:
+		for side: float in [-1.0,1.0]:
+			var zz := z+side*6.75
+			_box(Vector3(80,.91,zz),Vector3(8.7,.18,.16),TIMBER)
+			_collide(Vector3(80,.55,zz),Vector3(8.8,1.12,.22))
+			for xx: float in [76.2,78.7,81.3,83.8]:
+				_box(Vector3(xx,.54,zz),Vector3(.26,1.08,.26),TIMBER)
+	for z in range(117,270,5):
+		if not _near_cross(float(z),FULL_ROAD_Z,8):
+			_box(Vector3(_rng.randf_range(77,83),-.46,z),Vector3(_rng.randf_range(.5,1.8),.012,.10),Color("#b0d5cb"))
+
+func _district_home(x: float, z: float, side: float, district: int, index: int, id: String, display_name: String, sign_text: String) -> void:
+	var origin := Vector3(x+side*15.0,0,z)
+	var yaw := -side*PI/2.0
+	var wall: Color = WALLS[(index+district)%WALLS.size()]
+	var roof: Color = ROOFS[(index*3+district)%ROOFS.size()]
+	var accent: Color = [Color("#a86980"),Color("#be775d"),Color("#547f99")][district-1]
+	var width := _rng.randf_range(9.0,12.8)
+	var depth := _rng.randf_range(8.0,11.0)
+	var height := 4.8 if index%3 != 0 else 6.7
+	if district == 1:
+		wall = Color("#f1ded0").lerp(wall,.45)
+	elif district == 2:
+		wall = Color("#ddbd98").lerp(wall,.40)
+		roof = Color("#665b5c").lerp(roof,.35)
+	else:
+		wall = Color("#ede5cf").lerp(wall,.45)
+		roof = Color("#4f7291").lerp(roof,.30)
+	_surface_rect(origin.x-7.5,origin.x+7.5,z-9,z+9,.028,.05,GRASS.darkened((index%3)*.04))
+	_house(origin,yaw,width,depth,height,wall,roof,index,sign_text,accent)
+	_mailbox(origin,yaw,Vector3(width*.36,0,depth*.5+1.35),Color("#ca605d"))
+	_delivery(id,display_name,x+side*(_road_half(x)-1.55),z,district)
+	# Distinct streetscape per district: blossom beds, hanging timber lintels, or coastal bollards.
+	if district == 1:
+		_tree(origin+Vector3(side*7.1,0,6.2),size_scale(.75,.96),true)
+		_planter(origin+Vector3(-side*6.3,0,-5.3),true)
+	elif district == 2:
+		for j in range(3):
+			_detail(origin,yaw,Vector3((j-1)*1.6,3.15,depth*.5+.22),Vector3(.85,.58,.18),accent)
+		_box(origin+Vector3(side*6.5,.15,6.5),Vector3(2.7,.3,1.8),TIMBER)
+	else:
+		for j in range(3):
+			_segment(origin+Vector3(-side*6.6,0,(j-1)*2.8),origin+Vector3(-side*6.6,.78,(j-1)*2.8),.20,Color("#658c99"))
+		_bench(origin+Vector3(side*6,0,6.5),PI/2)
+
+func _make_districts() -> void:
+	var north := [
+		["garden_inn","Гостиница «Сад»","ГОСТИНИЦА"],["shrine_office","Дом смотрителя храма","ХРАМ"],
+		["orchid_house","Дом орхидей",""],["garden_library","Садовая библиотека","БИБЛИОТЕКА"],
+		["music_school","Музыкальная школа","МУЗЫКА"],["hill_clinic","Клиника на холме","КЛИНИКА"],
+		["cherry_tea","Вишнёвая чайная","ЧАЙ"],["bird_house","Дом птиц",""],
+		["garden_studio","Садовая мастерская","АТЕЛЬЕ"],["paper_house","Дом оригами",""],
+		["lotus_gallery","Галерея «Лотос»","ГАЛЕРЕЯ"],["seed_shop","Лавка семян","СЕМЕНА"]]
+	var west := [
+		["old_clock","Часовая мастерская","ЧАСЫ"],["clay_shop","Гончарная лавка","КЕРАМИКА"],
+		["market_tea","Чайный рынок","ЧАЙ"],["paper_shop","Магазин бумаги","БУМАГА"],
+		["wood_carver","Дом резчика",""],["lantern_shop","Лавка фонарей","ФОНАРИ"],
+		["market_inn","Рыночная гостиница","ГОСТИНИЦА"],["tailor","Ателье портного","АТЕЛЬЕ"],
+		["museum","Музей ремёсел","МУЗЕЙ"],["old_apothecary","Старая аптека","АПТЕКА"],
+		["soba_house","Лапшичная","СОБА"],["clock_square","Дом у часов",""],
+		["craft_school","Школа ремёсел","ШКОЛА"],["market_books","Старинные книги","КНИГИ"]]
+	var east := [
+		["harbor_office","Управление гавани","ПОРТ"],["fisher_house","Дом рыбака",""],
+		["sea_cafe","Морское кафе","КАФЕ"],["shell_shop","Лавка ракушек","РАКУШКИ"],
+		["boat_shop","Мастерская лодок","ЛОДКИ"],["blue_inn","Гостиница «Волна»","ВОЛНА"],
+		["lighthouse_home","Дом смотрителя маяка","МАЯК"],["coast_library","Библиотека у моря","КНИГИ"],
+		["fish_market","Рыбный рынок","РЫНОК"],["sea_gallery","Морская галерея","ГАЛЕРЕЯ"],
+		["sailor_home","Дом моряка",""],["coast_school","Прибрежная школа","ШКОЛА"],
+		["wave_tea","Чайная «Волна»","ЧАЙ"],["pearl_house","Жемчужный дом",""]]
+	var i := 0
+	for x: float in [0.0,45.0]:
+		for side: float in [-1.0,1.0]:
+			for z: float in [136.0,190.0,245.0]:
+				var entry: Array = north[i]
+				_district_home(x,z,side,1,i,entry[0],entry[1],entry[2])
+				i += 1
+	for district: int in [2,3]:
+		i = 0
+		var roads: Array = [-195.0,-125.0] if district == 2 else [125.0,195.0]
+		var entries: Array = west if district == 2 else east
+		for x: float in roads:
+			for z: float in [-82.0,-27.0,27.0,82.0,137.0,192.0,247.0]:
+				var entry: Array = entries[i]
+				var side := -1.0 if i%2 == 0 else 1.0
+				_district_home(x,z,side,district,i,entry[0],entry[1],entry[2])
+				# Additional smaller residences on the opposite side, without fake delivery addresses.
+				var p := Vector3(x-side*15.0,0,z)
+				_house(p,side*PI/2,8.2,7.6,4.45,WALLS[(i+2)%WALLS.size()],ROOFS[(i+district)%ROOFS.size()],i)
+				i += 1
+	_make_garden_landmark(Vector3(-25,0,191))
+	_make_market_landmark(Vector3(-159,0,28))
+	_make_harbor_landmark(Vector3(226,0,-21))
+
+func _make_garden_landmark(p: Vector3) -> void:
+	# Compact shrine with layered roofs and an approach framed by torii and lanterns.
+	_surface_rect(p.x-9,p.x+9,p.z-14,p.z+14,.042,.08,Color("#b9bd9a"))
+	_surface_rect(p.x-2.2,p.x+2.2,p.z-14,p.z+13,.058,.07,PAVEMENT)
+	for z: float in [-9.0,-4.0,1.0]:
+		var g := p+Vector3(0,0,z)
+		for sx: float in [-2.2,2.2]:
+			_box(g+Vector3(sx,1.8,0),Vector3(.37,3.6,.41),Color("#a94e45"))
+			_box(g+Vector3(sx,.21,0),Vector3(.55,.42,.55),INK)
+			_collide(g+Vector3(sx,1.4,0),Vector3(.45,2.8,.45))
+		_box(g+Vector3(0,3.40,0),Vector3(5.45,.28,.55),Color("#a94e45"))
+		_box(g+Vector3(0,3.71,0),Vector3(5.85,.24,.72),INK)
+	var shrine := p+Vector3(0,0,8.0)
+	_box(shrine+Vector3(0,.4,0),Vector3(9,.8,7),CURB)
+	_box(shrine+Vector3(0,2.15,0),Vector3(7.8,3.2,6),Color("#d6c6ab"))
+	_collide(shrine+Vector3(0,2.15,0),Vector3(7.8,4.3,6))
+	_gable_roof(shrine,0,8.8,7.1,4.0,2.0,Color("#43656b"),TIMBER)
+	_gable_roof(shrine,0,5.1,4.6,5.5,1.55,Color("#43656b"),TIMBER)
+	_sign(shrine,PI,Vector3(0,2.8,3.10),4.8,"САД САКУРЫ",Color("#8b5f54"))
+	for j in range(5):
+		_tree(p+Vector3(-7,0,-12+j*5.0),.94,true)
+		_tree(p+Vector3(7,0,-12+j*5.0),.98,true)
+
+func _make_market_landmark(p: Vector3) -> void:
+	_surface_rect(p.x-10,p.x+10,p.z-15,p.z+14,.04,.07,PAVEMENT)
+	for side: float in [-1.0,1.0]:
+		for z: float in [-9.0,0.0,9.0]:
+			var stall := p+Vector3(side*6,0,z)
+			_box(stall+Vector3(0,.63,0),Vector3(3.5,1.26,2),TIMBER)
+			for sx: float in [-1.5,1.5]:
+				for sz: float in [-.9,.9]:
+					_box(stall+Vector3(sx,1.9,sz),Vector3(.15,3.3,.15),TIMBER)
+			for j in range(7):
+				_box(stall+Vector3((j-3)*.54,3.55,0),Vector3(.56,.16,2.55),WHITE if j%2 else ROSE)
+			for j in range(5):
+				_ball(stall+Vector3((j-2)*.52,1.44,0),Vector3(.34,.34,.34),GOLD if j%2==0 else ROSE)
+			_collide(stall+Vector3(0,.64,0),Vector3(3.5,1.28,2))
+	# Clock tower: a strong orientation landmark visible from the streets.
+	var tower := p+Vector3(0,0,11)
+	_box(tower+Vector3(0,3.45,0),Vector3(3.3,6.9,3.3),Color("#dfcbb1"))
+	_collide(tower+Vector3(0,3.4,0),Vector3(3.3,6.8,3.3))
+	_put("cone",tower+Vector3(0,7.73,0),Vector3(4.9,1.8,4.9),Color("#516873"))
+	for yaw: float in [0.0,PI,PI/2,-PI/2]:
+		_detail(tower,yaw,Vector3(0,5.55,1.67),Vector3(1.7,1.7,.10),INK)
+		_detail(tower,yaw,Vector3(0,5.55,1.74),Vector3(1.45,1.45,.05),WHITE)
+		_detail(tower,yaw,Vector3(0,5.82,1.78),Vector3(.09,.56,.05),INK)
+		_detail(tower,yaw,Vector3(.23,5.55,1.78),Vector3(.47,.09,.05),INK)
+
+func _make_harbor_landmark(p: Vector3) -> void:
+	_surface_rect(227,240,SOUTH,NORTH,.04,.08,Color("#c7c1ad"))
+	# Promenade, stone sea wall, bollards and steps toward ornamental moored boats.
+	_box(Vector3(239.2,.47,(SOUTH+NORTH)/2.0),Vector3(.9,.94,NORTH-SOUTH),Color("#c4b5a0"))
+	_collide(Vector3(239.2,.53,(SOUTH+NORTH)/2.0),Vector3(.9,1.06,NORTH-SOUTH))
+	for z in range(-101,264,15):
+		_segment(Vector3(236.8,0,z),Vector3(236.8,.9,z),.24,INK)
+		if z%30 == 19:
+			_bench(Vector3(234,0,z),-PI/2)
+			_lamp(Vector3(236,0,z-3.2))
+		for j in range(3):
+			_box(Vector3(250+j*6,-.43,z+j*1.6),Vector3(.9+j*.8,.013,1.65),Color("#c0dbdb"))
+	for z: float in [-79.0,8.0,103.0,194.0]:
+		var boat := Vector3(250,-.1,z)
+		_box(boat,Vector3(3.2,.66,7.9),Color("#805b54"))
+		_box(boat+Vector3(0,.38,0),Vector3(2.9,.20,7.6),Color("#e9d9b8"))
+		_box(boat+Vector3(0,.85,-1),Vector3(2.2,1.12,2.65),WHITE)
+		_box(boat+Vector3(0,1.1,.35),Vector3(1.65,.53,.06),WINDOW)
+		_segment(boat+Vector3(0,.4,1.9),boat+Vector3(0,3.85,1.9),.16,TIMBER)
+	# Beacon: red and ivory stacked tower, visible over harbour rooftops.
+	for i in range(6):
+		var height := 1.8
+		var width := 5.5-float(i)*.29
+		_put("cyl",p+Vector3(0,(i+.5)*height,0),Vector3(width,height+.035,width),WHITE if i%2 else Color("#bf5b52"))
+	_collide(p+Vector3(0,5.4,0),Vector3(5.2,10.8,5.2))
+	_put("cyl",p+Vector3(0,11.15,0),Vector3(5.75,.6,5.75),INK)
+	_put("cyl",p+Vector3(0,12.0,0),Vector3(3.85,1.43,3.85),Color("#f6ce81"))
+	_put("cone",p+Vector3(0,13.6,0),Vector3(5.9,1.85,5.9),Color("#a54f48"))
+
+# A few subtle real moving 3D items; no scripts or physics on thousands of static props.
+var _flags: Array[Node3D] = []
+var _clock_time := 0.0
+
+func _make_ambient_details() -> void:
+	for p in [Vector3(-24,0,185),Vector3(-156,0,36),Vector3(230,0,-31),Vector3(70,0,80)]:
+		_segment(p,p+Vector3(0,4.85,0),.12,INK)
+		var pivot := Node3D.new()
+		pivot.position = p+Vector3(0,4.58,0)
+		add_child(pivot)
+		_flags.append(pivot)
+		for j in range(4):
+			var panel := MeshInstance3D.new()
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(.38,.62,.045)
+			panel.mesh = mesh
+			var material := StandardMaterial3D.new()
+			material.albedo_color = ROSE if j%2 else WHITE
+			material.roughness = .9
+			panel.material_override = material
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			panel.position = Vector3(.21+j*.37,-.28,0)
+			pivot.add_child(panel)
+
+func _process(delta: float) -> void:
+	_clock_time += minf(delta,.1)
+	for j in range(_flags.size()):
+		var flag := _flags[j]
+		flag.rotation.y = sin(_clock_time*.9+j)*.30
+		for i in range(flag.get_child_count()):
+			var panel := flag.get_child(i) as Node3D
+			panel.rotation.y = sin(_clock_time*3.0+i*.65+j)*.18
+
+func _make_road_details() -> void:
+	# A continuous sage-blue scooter lane along the road shoulders, broken at junctions.
+	# The markings have no collision, and sit just above the existing carriageway.
+	for x: float in FULL_ROAD_X:
+		var half := _road_half(x)
+		for side: float in [-1.0,1.0]:
+			var start := SOUTH
+			var crosses: Array = FULL_ROAD_Z.duplicate()
+			crosses.append(NORTH+6.5)
+			for cross: float in crosses:
+				var end := minf(cross-9.0,NORTH)
+				if end>start:
+					var center := x+side*(half-.92)
+					_surface_rect(center-.77,center+.77,start,end,.036,.008,Color("#68848a"))
+					_put("box",Vector3(x+side*(half-1.73),.044,(start+end)*.5),Vector3(.10,.009,end-start),ROAD_DASH,Basis.IDENTITY,false)
+					for z in range(ceili(start)+6,floori(end)-2,13):
+						# Stencil: arrow + two short bars, avoiding illegible tiny text.
+						var dir := side
+						var ink := Color("#e8e5cb")
+						_box(Vector3(center,.046,z),Vector3(.09,.008,.95),ink)
+						_box(Vector3(center-.16,.046,z+dir*.38),Vector3(.11,.008,.47),ink,dir*.65)
+						_box(Vector3(center+.16,.046,z+dir*.38),Vector3(.11,.008,.47),ink,-dir*.65)
+						# Roadside rectangular drainage grates.
+						var drain := Vector3(x+side*(half-.20),.044,z+3)
+						_box(drain,Vector3(.28,.010,.54),INK)
+						for bar in range(4):
+							_box(drain+Vector3(0,.008,(bar-1.5)*.12),Vector3(.24,.010,.035),CURB)
+				start = cross+9.0
+				if start >= NORTH:
+					break
+		# Raised planters and café furniture positioned outside the clear shoulder.
+		for z in range(-86,266,27):
+			if _near_cross(float(z),FULL_ROAD_Z,13.0):
+				continue
+			var side := 1.0 if (z+86)%54==0 else -1.0
+			var pos := Vector3(x+side*(half+3.4),0,z)
+			_planter(pos,true)
+			if (z+86)%54 ==0:
+				var table := pos+Vector3(side*.8,0,2.6)
+				_segment(table,table+Vector3(0,.9,0),.15,TIMBER)
+				_put("cyl",table+Vector3(0,.91,0),Vector3(.9,.10,.9),Color("#a98c6d"))
+				_segment(table+Vector3(0,.92,0),table+Vector3(0,2.77,0),.11,INK)
+				_put("cone",table+Vector3(0,2.67,0),Vector3(2.35,.5,2.35),ROSE if x<80 else Color("#8eb9bc"))

@@ -1,14 +1,14 @@
 class_name PostalScooter
 extends CharacterBody3D
-## Collision-friendly arcade scooter. Visual rider/steering are independent of
+## Collision-friendly unpowered kick scooter. Visual rider/steering are independent of
 ## the physics body; movement uses actual collisions, not position tweening.
 
-const MAX_FORWARD: float = 12.0
-const MAX_REVERSE: float = 3.0
-const ACCELERATION: float = 5.4
+const MAX_FORWARD: float = 7.5
+const MAX_REVERSE: float = 1.3
+const ACCELERATION: float = 9.3
 const BRAKE_RATE: float = 11.0
-const COAST_RATE: float = 2.5
-const WHEEL_RADIUS: float = 0.31
+const COAST_RATE: float = 0.72
+const WHEEL_RADIUS: float = 0.13
 const RIDER_PATH: String = "res://assets/characters/sakura_rider.glb"
 const SCOOTER_PATH: String = "res://assets/vehicles/sakura_scooter.glb"
 
@@ -24,6 +24,11 @@ var rider_model: Node3D
 var front_steering: Node3D
 var front_wheel: Node3D
 var rear_wheel: Node3D
+var kick_phase: float = 0.22
+var kick_blend: float = 0.0
+var leg_nodes: Dictionary = {}
+const HIP_Y: float = -0.025
+const LEG_LENGTH: float = 0.43
 var start_position: Vector3 = Vector3.ZERO
 var start_yaw: float = 0.0
 
@@ -37,9 +42,9 @@ func _ready() -> void:
 	var collision := CollisionShape3D.new()
 	collision.name = "ScooterCollision"
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.74, 1.46, 1.52)
+	shape.size = Vector3(0.70, 1.75, 1.45)
 	collision.shape = shape
-	collision.position = Vector3(0.0, 0.73, 0.03)
+	collision.position = Vector3(0.0, 0.875, 0.03)
 	add_child(collision)
 	visual = Node3D.new()
 	visual.name = "RiderAndScooter"
@@ -72,8 +77,13 @@ func _load_visuals() -> void:
 		push_error("Missing original courier GLB: " + RIDER_PATH)
 	else:
 		rider_model.name = "SakuraRider"
-		rider_model.position = Vector3(0.0, 0.94, 0.0)
+		rider_model.position = Vector3(0.0, 0.86, -0.23)
 		visual.add_child(rider_model)
+		for side in ["Left", "Right"]:
+			for segment in ["Thigh", "Shin", "Foot"]:
+				var key: String = side + segment
+				leg_nodes[key] = rider_model.find_child(key, true, false) as Node3D
+		_pose_legs(0.0)
 		var animator := rider_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if animator != null and animator.has_animation("RideIdle"):
 			animator.get_animation("RideIdle").loop_mode = Animation.LOOP_LINEAR
@@ -101,6 +111,10 @@ func place_at(pos: Vector3, yaw: float) -> void:
 	speed = 0.0
 	actual_speed = 0.0
 	stop_input()
+	kick_phase = 0.22
+	kick_blend = 0.0
+	if rider_model != null:
+		_pose_legs(0.0)
 	if visual != null:
 		visual.rotation = Vector3.ZERO
 
@@ -133,12 +147,18 @@ func _update_drive(delta: float) -> void:
 	if brake_input:
 		speed = move_toward(speed, 0.0, BRAKE_RATE * delta)
 	elif throttle_input > 0.05:
-		speed = move_toward(speed, MAX_FORWARD * throttle_input, ACCELERATION * delta)
+		# Force occurs during actual planted kick, not an electric motor curve.
+		kick_phase = fposmod(kick_phase + delta * lerpf(1.05, 1.60, clampf(speed / MAX_FORWARD, 0.0, 1.0)), 1.0)
+		if kick_phase >= 0.14 and kick_phase <= 0.61:
+			var effort: float = sin(PI * (kick_phase - 0.14) / 0.47)
+			speed = move_toward(speed, MAX_FORWARD * throttle_input, ACCELERATION * effort * delta * throttle_input)
+		else:
+			speed = move_toward(speed, 0.0, COAST_RATE * delta)
 	elif throttle_input < -0.05:
 		if speed > 0.25:
 			speed = move_toward(speed, 0.0, BRAKE_RATE * delta)
 		else:
-			speed = move_toward(speed, MAX_REVERSE * throttle_input, 3.8 * delta)
+			speed = move_toward(speed, MAX_REVERSE * throttle_input, 2.0 * delta)
 	else:
 		speed = move_toward(speed, 0.0, COAST_RATE * delta)
 	var moving: float = absf(speed)
@@ -156,12 +176,56 @@ func _update_visual(delta: float) -> void:
 	if visual == null:
 		return
 	var active_steer: float = steering_input if driving else 0.0
-	var lean: float = active_steer * 0.17 * clampf(absf(speed) / 5.0, 0.0, 1.0)
+	var lean: float = active_steer * 0.11 * clampf(absf(speed) / 5.0, 0.0, 1.0)
 	visual.rotation.z = lerpf(visual.rotation.z, lean, 1.0 - exp(-8.0 * delta))
 	if front_steering != null:
-		front_steering.rotation.y = lerpf(front_steering.rotation.y, -active_steer * 0.18, 1.0 - exp(-12.0 * delta))
+		front_steering.rotation.y = lerpf(front_steering.rotation.y, -active_steer * 0.052, 1.0 - exp(-12.0 * delta))
 	var spin: float = speed * delta / WHEEL_RADIUS
+	var kicking: bool = driving and not brake_input and throttle_input > 0.05
+	kick_blend = move_toward(kick_blend, 1.0 if kicking else 0.0, 5.5 * delta)
+	_pose_legs(kick_blend)
 	if front_wheel != null:
 		front_wheel.rotation.x = wrapf(front_wheel.rotation.x + spin, -PI, PI)
 	if rear_wheel != null:
 		rear_wheel.rotation.x = wrapf(rear_wheel.rotation.x + spin, -PI, PI)
+
+# Feet are targets; a two-link solve ensures the ankles reach the deck and ground
+# without stretching the model, with anatomically forward-bending knees.
+func _solve_leg(side: String, hip: Vector3, ankle_target: Vector3) -> void:
+	var upper: Node3D = leg_nodes.get(side + "Thigh")
+	var lower: Node3D = leg_nodes.get(side + "Shin")
+	var foot: Node3D = leg_nodes.get(side + "Foot")
+	if upper == null or lower == null or foot == null:
+		return
+	var d: Vector3 = ankle_target - hip
+	var length: float = clampf(d.length(), 0.08, LEG_LENGTH * 2.0 - 0.005)
+	var axis: Vector3 = d.normalized()
+	var bend: Vector3 = (Vector3.MODEL_FRONT - axis * axis.dot(Vector3.MODEL_FRONT)).normalized()
+	if bend.length_squared() < 0.001:
+		bend = Vector3.RIGHT
+	var knee: Vector3 = hip + axis * length * 0.5 + bend * sqrt(maxf(0.0, LEG_LENGTH * LEG_LENGTH - length * length * 0.25))
+	var ankle: Vector3 = hip + axis * length
+	upper.position = hip
+	upper.basis = Basis(Quaternion(Vector3.DOWN, (knee - hip).normalized()))
+	lower.position = knee
+	lower.basis = Basis(Quaternion(Vector3.DOWN, (ankle - knee).normalized()))
+	foot.position = ankle
+	foot.rotation = Vector3.ZERO
+
+func _pose_legs(weight: float) -> void:
+	# Left sole always on deck; right foot drifts out, sweeps backward,
+	# then lifts and returns before the next impulse.
+	var left := Vector3(0.042, -0.665, 0.15)
+	var right := Vector3(-0.043, -0.665, -0.02)
+	if absf(speed) < 0.17 and weight < 0.05:
+		right = Vector3(-0.23, -0.802, 0.0)
+	var kick := right
+	if kick_phase < 0.14:
+		kick = Vector3(-0.23, lerpf(-0.665, -0.802, kick_phase / 0.14), 0.13)
+	elif kick_phase < 0.61:
+		kick = Vector3(-0.23, -0.802, lerpf(0.13, -0.28, (kick_phase - 0.14) / 0.47))
+	else:
+		var u: float = (kick_phase - 0.61) / 0.39
+		kick = Vector3(-0.23, -0.802 + sin(PI * u * 0.5) * 0.19, lerpf(-0.28, 0.13, u))
+	_solve_leg("Left", Vector3(0.077, HIP_Y, 0.0), left)
+	_solve_leg("Right", Vector3(-0.077, HIP_Y, 0.0), right.lerp(kick, weight))
