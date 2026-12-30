@@ -2,7 +2,7 @@ name: Android APK and game QA
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "candidate/**"]
   workflow_dispatch:
     inputs:
       signed_release:
@@ -61,11 +61,11 @@ jobs:
             build/Sakura-Post-QA.json
           if-no-files-found: error
           retention-days: 7
-      - name: Export production APK without a signing key (trusted main only)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Export unsigned production APK
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/candidate/'))
         run: bash scripts/ci/export_android.sh unsigned
       - name: Retain unsigned production APK (NOT INSTALLABLE, owner signs separately)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/candidate/'))
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sakura-android-UNSIGNED-production-not-installable

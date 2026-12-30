@@ -73,4 +73,4 @@ if [[ "$mode" == unsigned ]]; then
   "$ANDROID_HOME/build-tools/36.1.0/zipalign" -P 16 -f 4 "$apk" "$keydir/aligned-unsigned.apk"
   mv "$keydir/aligned-unsigned.apk" "$apk"
 fi
-python3 scripts/ci/verify_apk.py "$apk" --mode "$mode" --package "$package" --version 1.0.0 --code 1 --target 36
+python3 scripts/ci/verify_apk.py "$apk" --mode "$mode" --package "$package" --version 1.1.0 --code 2 --target 36

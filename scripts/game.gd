@@ -20,6 +20,10 @@ var markers: Array[Node] = []
 var qa_throttle_logged: bool = false
 var qa_steer_logged: bool = false
 var pending_finish: bool = false
+var play_kind: String = "story"
+var chapter: int = 0
+var completed_free_routes: int = 0
+var day_elapsed: float = 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -55,8 +59,8 @@ func _ready() -> void:
 	# During gameplay the city uses the single directional sun.
 	portrait_fill = OmniLight3D.new()
 	portrait_fill.name = "PortraitFill"
-	portrait_fill.position = Vector3(0.65,2.05,1.6)
-	portrait_fill.light_energy = 2.2
+	portrait_fill.position = Vector3(0.65,2.2,1.6)
+	portrait_fill.light_energy = 2.8
 	portrait_fill.light_color = Color("#ffe7d3")
 	portrait_fill.omni_range = 3.5
 	portrait_fill.omni_attenuation = 1.4
@@ -85,7 +89,9 @@ func _ready() -> void:
 	hud = PostalHUD.new()
 	hud.name = "CourierHUD"
 	layer.add_child(hud)
-	hud.start_requested.connect(start_ride)
+	hud.start_requested.connect(_start_story)
+	hud.shift_requested.connect(_start_shift)
+	hud.free_requested.connect(_start_free)
 	hud.pause_requested.connect(pause_ride)
 	hud.resume_requested.connect(resume_ride)
 	hud.restart_requested.connect(start_ride)
@@ -107,11 +113,11 @@ func _make_lighting() -> void:
 	sky.sky_material = material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#c5d9df")
-	environment.ambient_light_energy = 0.43
+	environment.ambient_light_color = Color("#eff2ff")
+	environment.ambient_light_energy = 0.63
 	environment.fog_enabled = true
-	environment.fog_density = 0.0018
-	environment.fog_light_color = Color("#cbdedb")
+	environment.fog_density = 0.0016
+	environment.fog_light_color = Color("#c7ddeb")
 	environment.fog_sky_affect = 0.15
 	var world := WorldEnvironment.new()
 	world.name = "DaylightEnvironment"
@@ -121,7 +127,7 @@ func _make_lighting() -> void:
 	sun.name = "GoldenMorningSun"
 	sun.rotation_degrees = Vector3(-52.0,-38.0,0.0)
 	sun.light_color = Color("#ffe2b4")
-	sun.light_energy = 0.78
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 58.0
@@ -174,17 +180,32 @@ func return_menu() -> void:
 	if rider == null or hud == null:
 		return
 	get_tree().paused = false
+	if phase in ["playing","paused"] and play_kind == "free" and session.active and session.cursor > 0:
+		ScoreStore.record_shift(session.finish(),session.cursor,false)
 	phase = "menu"
 	portrait_fill.visible = true
 	session.active = false
 	pending_finish = false
 	rider.driving = false
 	rider.place_at(spawn_position + Vector3(0.0,0.0,9.0),spawn_yaw+PI)
+	hud.set_story(ScoreStore.story_chapter)
 	marker.clear_target()
 	rig.set_view("hero")
 	rig.snap()
 	hud.set_records(ScoreStore.best_score,ScoreStore.total_deliveries,ScoreStore.quality)
 	hud.set_mode("menu")
+
+func _start_story() -> void:
+	play_kind = "story"
+	start_ride()
+
+func _start_shift() -> void:
+	play_kind = "shift"
+	start_ride()
+
+func _start_free() -> void:
+	play_kind = "free"
+	start_ride()
 
 func start_ride() -> void:
 	if rider == null or hud == null:
@@ -198,15 +219,28 @@ func start_ride() -> void:
 	rider.reset_to_start()
 	rider.driving = true
 	hud.clear_touch()
-	session.build_route(markers,spawn_position)
-	if not session.begin():
+	chapter = clampi(ScoreStore.story_chapter,0,3)
+	completed_free_routes = 0
+	var district: int = chapter if play_kind == "story" else (randi_range(0,chapter) if play_kind=="shift" else -1)
+	var limit: int = (6 + chapter) if play_kind == "story" else (6 if play_kind=="shift" else 4)
+	session.build_route(markers,spawn_position,district,chapter,limit,play_kind!="story")
+	hud.play_kind = play_kind
+	if not session.begin(play_kind=="shift", DeliverySession.SHIFT_SECONDS):
 		return_menu()
 		return
+	if play_kind=="story" and ScoreStore.story_chapter < 4:
+		for item: Dictionary in session.route:
+			var id: String = str(item["id"])
+			if not ScoreStore.story_checkpoint.has(id):
+				break
+			session.delivered[id]=true
+			session.cursor+=1
+			session.score+=DeliverySession.POINTS_PER_LETTER
 	marker.show_target(session.current())
 	rig.set_view("chase")
 	rig.snap()
 	hud.set_mode("playing")
-	hud.notify("Следуй к золотой метке • доставь письмо",3.0)
+	hud.notify("Толкайся ногой • остановись у золотой метки",3.0)
 	_update_hud()
 	_qa("SAKURA_QA_START_RIDE")
 
@@ -256,13 +290,28 @@ func try_deliver() -> bool:
 		if session.current_distance(rider.global_position) > DeliverySession.RANGE_METERS:
 			hud.notify("Подъедь ближе к золотой метке")
 		else:
-			hud.notify("Останови скутер для вручения")
+			hud.notify("Останови самокат для вручения")
 		return false
-	hud.notify("+100 баллов • Письмо доставлено",2.4)
+	if play_kind=="story" and ScoreStore.story_chapter<4 and not session.is_complete():
+		if not ScoreStore.record_story_letter(str(target["id"])):
+			hud.notify("Не удалось сохранить письмо",3.0)
+		else:
+			hud.notify(CourierStory.reply(chapter,session.cursor-1),3.6)
+	else:
+		hud.notify(CourierStory.reply(chapter,session.cursor-1) if play_kind=="story" else "+100 баллов • Письмо доставлено",3.6)
 	if session.is_complete():
-		pending_finish = true
-		marker.clear_target()
-		_finish_shift()
+		if play_kind == "free":
+			var points: int = session.finish()
+			var saved: bool = ScoreStore.record_shift(points,session.cursor,true,-1,true)
+			completed_free_routes += 1
+			session.build_route(markers,rider.global_position,-1,chapter,4,true)
+			session.begin(false)
+			marker.show_target(session.current())
+			hud.notify(("Маршрут завершён! Новые письма • %d" % completed_free_routes) if saved else "Маршрут пройден; запись не сохранена",3.5)
+		else:
+			pending_finish = true
+			marker.clear_target()
+			_finish_shift()
 	else:
 		marker.show_target(session.current())
 	_update_hud()
@@ -274,12 +323,14 @@ func _finish_shift() -> void:
 	phase = "results"
 	var completed: bool = session.is_complete()
 	var points: int = session.finish()
-	var saved: bool = ScoreStore.record_shift(points,session.cursor,completed)
+	var saved: bool = ScoreStore.record_shift(points,session.cursor,completed,chapter+1 if play_kind=="story" and completed else -1)
 	rider.driving = false
 	rider.stop_input()
 	marker.clear_target()
 	hud.clear_touch()
 	hud.set_results(points,session.cursor,session.route.size(),session.time_bonus,ScoreStore.best_score,saved)
+	if completed and play_kind=="story":
+		hud.set_chapter_result(chapter)
 	hud.set_mode("results")
 	_qa("SAKURA_QA_SHIFT_END")
 
@@ -314,11 +365,11 @@ func _process(delta: float) -> void:
 	if phase != "playing":
 		return
 	session.tick(delta)
-	if session.remaining <= 0.0:
+	if session.timed and session.remaining <= 0.0:
 		_finish_shift()
 		return
 	var pos: Vector3 = rider.global_position
-	if absf(pos.x) > 92.0 or absf(pos.z) > 112.0 or pos.y < -5.0:
+	if pos.x < -242.0 or pos.x > 242.0 or pos.z < -112.0 or pos.z > 272.0 or pos.y < -5.0:
 		reset_position()
 	_update_hud()
 
@@ -334,6 +385,6 @@ func _update_hud() -> void:
 	var angle: float = wrapf(rider.rotation.y-atan2(relative.x,relative.z),-PI,PI)
 	var distance: float = session.current_distance(rider.global_position)
 	var inside: bool = marker.contains_rider(rider)
-	hud.update_game(session.score,session.cursor,session.route.size(),session.remaining,str(target["name"]),distance,
+	hud.update_game(session.score,session.cursor,session.route.size(),session.remaining if session.timed else -1.0,str(target["name"]),distance,
 		session.eligible(rider.global_position,rider.actual_speed,inside),distance<=DeliverySession.RANGE_METERS,
 		angle,rider.global_position,rider.rotation.y,rider.actual_speed*3.6,session.route,session.cursor)

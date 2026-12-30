@@ -4,6 +4,8 @@ extends Control
 ## Buttons; driving uses indexed touches so steering and throttle coexist.
 
 signal start_requested
+signal shift_requested
+signal free_requested
 signal pause_requested
 signal resume_requested
 signal restart_requested
@@ -30,6 +32,11 @@ var menu_panel: PanelContainer
 var pause_panel: PanelContainer
 var results_panel: PanelContainer
 var menu_start_button: Button
+var story_description: Label
+var chapter_title: Label
+var free_button: Button
+var world_bounds := Rect2(-240.0,-110.0,480.0,380.0)
+var play_kind: String = "story"
 var quality_button: Button
 var menu_record_label: Label
 var menu_rank_label: Label
@@ -159,23 +166,37 @@ func _build_menu() -> void:
 	var content: VBoxContainer = _box(menu_panel, 28)
 	var eyebrow := _label("ПОЧТОВАЯ СЛУЖБА • SAKURA", 15, TEAL, true)
 	content.add_child(eyebrow)
-	var title := _label("SAKURA POST", 45, CREAM, true)
+	var title := _label("SAKURA POST", 36, CREAM, true)
 	content.add_child(title)
-	content.add_child(_label("CITY RIDE", 29, PINK, true))
-	var description := _label("Письма, уютные улицы и солнечный день.\nПомоги Сакуре доставить почту!", 20, CREAM)
-	content.add_child(description)
+	content.add_child(_label("ПУТЬ ПОЧТАЛЬОНКИ", 23, PINK, true))
+	chapter_title = _label("", 19, GOLD, true)
+	content.add_child(chapter_title)
+	story_description = _label("", 16, CREAM)
+	story_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story_description.custom_minimum_size.x = 350
+	content.add_child(story_description)
 	menu_rank_label = _label("НОВИЧОК • ПЕРВАЯ СМЕНА", 15, GOLD, true)
 	content.add_child(menu_rank_label)
 	menu_record_label = _label("Рекорд: 0    •    Писем: 0", 17, MUTED)
 	content.add_child(menu_record_label)
-	menu_start_button = _button("НАЧАТЬ СМЕНУ  ›", true)
+	menu_start_button = _button("ПРОДОЛЖИТЬ ИСТОРИЮ ›", true)
 	menu_start_button.name = "StartRide"
 	content.add_child(menu_start_button)
 	menu_start_button.pressed.connect(func() -> void: start_requested.emit())
+	var jobs := HBoxContainer.new()
+	content.add_child(jobs)
+	var shift := _button("Смена на время")
+	shift.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jobs.add_child(shift)
+	shift.pressed.connect(func() -> void: shift_requested.emit())
+	free_button = _button("Свободная поездка")
+	free_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jobs.add_child(free_button)
+	free_button.pressed.connect(func() -> void: free_requested.emit())
 	quality_button = _button("Графика: сбалансированная", false)
 	content.add_child(quality_button)
 	quality_button.pressed.connect(func() -> void: quality_requested.emit())
-	var help := _label("Руль слева · газ и тормоз справа\nОстановись у адреса и нажми «Письмо».\nНа ПК: WASD / стрелки, E, R, V.", 15, MUTED)
+	var help := _label("Руль слева · толчок и тормоз справа\nОстановись у адреса и нажми «Письмо».", 15, MUTED)
 	content.add_child(help)
 
 func _build_pause() -> void:
@@ -259,7 +280,7 @@ func _layout() -> void:
 			safe_top = clampf(float(safe.position.y) / screen_size.y * h, 0.0, 100.0)
 			safe_right = clampf(float(screen_size.x - safe.end.x) / screen_size.x * w, 0.0, 100.0)
 			safe_bottom = clampf(float(screen_size.y - safe.end.y) / screen_size.y * h, 0.0, 100.0)
-	var panel_width: float = clampf(w * 0.43, 450.0, 555.0)
+	var panel_width: float = clampf(w * 0.44, 455.0, 550.0)
 	menu_panel.size = Vector2(panel_width, 0.0)
 	menu_panel.position = Vector2(safe_left + 34.0, maxf(safe_top+18.0, (h - menu_panel.size.y) / 2.0))
 	var center_width: float = clampf(w * 0.45, 420.0, 590.0)
@@ -347,9 +368,9 @@ func _draw() -> void:
 	_text("ПИСЬМА  %d / %d" % [letters,total], Vector2(left+16,top+86), 15, CREAM, true)
 	var time_rect := Rect2(left,top+113,144,57)
 	_glass(time_rect,DARK_GLASS,14)
-	var secs: int = ceili(seconds_left)
-	_text("СМЕНА",time_rect.position+Vector2(14,19),12,MUTED,true)
-	_text("%02d:%02d" % [floori(float(secs)/60.0),secs%60],time_rect.position+Vector2(14,44),22,GOLD if secs>30 else PINK,true)
+	var secs: int = ceili(maxf(0.0,seconds_left))
+	_text("СМЕНА" if seconds_left>=0.0 else ("ИСТОРИЯ" if play_kind=="story" else "ПРОГУЛКА"),time_rect.position+Vector2(14,19),12,MUTED,true)
+	_text(("%02d:%02d" % [floori(float(secs)/60.0),secs%60]) if seconds_left>=0.0 else "Без таймера",time_rect.position+Vector2(14,44),20,GOLD if secs>30 or seconds_left<0.0 else PINK,true)
 	var target_width: float = clampf(w * 0.37, 390.0, 540.0)
 	var target := Rect2((w-target_width)*0.5,top,target_width,92)
 	_glass(target,DARK_GLASS,20)
@@ -371,13 +392,13 @@ func _draw() -> void:
 	draw_circle(knob,32,Color("#bdd8d6"))
 	draw_circle(knob,26,Color("#e8f0e7"))
 	_center("РУЛЬ",stick_center.x-76,stick_center.y+JOY_RADIUS+23,152,15,CREAM,true)
-	_draw_control(gas_center,GAS_RADIUS,"ГАЗ",has_role("gas"),Color("#71d6b7"),"up")
+	_draw_control(gas_center,GAS_RADIUS,"ТОЛЧОК",has_role("gas"),Color("#71d6b7"),"up")
 	_draw_control(brake_center,BRAKE_RADIUS,"ТОРМОЗ",has_role("brake"),PINK,"stop")
 	_draw_control(mail_center,MAIL_RADIUS,"ПИСЬМО",can_deliver,GOLD,"mail")
 	var speed := Rect2((w-174)*0.5,h-safe_bottom-83.0,174,62)
 	_glass(speed,DARK_GLASS,22)
 	_center("%d км/ч" % roundi(speed_kmh),speed.position.x,speed.position.y+34,speed.size.x,23,CREAM,true)
-	_center("ЭЛЕКТРОСКУТЕР",speed.position.x,speed.position.y+51,speed.size.x,11,MUTED)
+	_center("САМОКАТ",speed.position.x,speed.position.y+51,speed.size.x,11,MUTED)
 	if toast_time > 0.0 and not toast_text.is_empty():
 		var popup_width: float = minf(w-330, maxf(340.0,bold.get_string_size(toast_text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+44))
 		var popup := Rect2((w-popup_width)*0.5,h-safe_bottom-157.0,popup_width,47)
@@ -402,16 +423,16 @@ func _draw_control(center: Vector2, radius: float, title: String, active: bool, 
 	_center(title,center.x-radius,center.y+radius*0.64,radius*2.0,14,INK if active else CREAM,true)
 
 func _map_point(world: Vector3) -> Vector2:
-	var u: float = clampf((world.x + 90.0) / 180.0, 0.0, 1.0)
-	var v: float = clampf((110.0 - world.z) / 220.0, 0.0, 1.0)
+	var u: float = clampf((world.x - world_bounds.position.x) / world_bounds.size.x, 0.0, 1.0)
+	var v: float = clampf((world_bounds.end.y - world.z) / world_bounds.size.y, 0.0, 1.0)
 	return map_rect.position + Vector2(10,10) + Vector2(u,v) * (map_rect.size - Vector2(20,20))
 
 func _draw_map() -> void:
 	_glass(map_rect,Color(0.06,0.14,0.17,0.94),20)
-	for x in [-45.0,0.0,45.0]:
-		draw_line(_map_point(Vector3(x,0,-110)),_map_point(Vector3(x,0,110)),Color("#4f6669"),4.0,true)
-	for z in [-55.0,0.0,55.0]:
-		draw_line(_map_point(Vector3(-90,0,z)),_map_point(Vector3(90,0,z)),Color("#4f6669"),4.0,true)
+	for x in [-180.0,-135.0,-90.0,-45.0,0.0,45.0,90.0,135.0,180.0]:
+		draw_line(_map_point(Vector3(x,0,world_bounds.position.y)),_map_point(Vector3(x,0,world_bounds.end.y)),Color("#4f6669"),4.0,true)
+	for z in [-55.0,0.0,55.0,110.0,165.0,220.0]:
+		draw_line(_map_point(Vector3(world_bounds.position.x,0,z)),_map_point(Vector3(world_bounds.end.x,0,z)),Color("#4f6669"),4.0,true)
 	for i in range(route_points.size()):
 		var p: Vector3 = route_points[i]["position"]
 		var pos: Vector2 = _map_point(p)
@@ -514,3 +535,14 @@ func _input(event: InputEvent) -> void:
 			consumed = true
 	if consumed:
 		get_viewport().set_input_as_handled()
+
+func set_story(chapter: int) -> void:
+	chapter_title.text = CourierStory.title(chapter)
+	story_description.text = CourierStory.intro(chapter) if chapter < 4 else "Все четыре района открыты. Сакура ждёт новых писем и встреч. Продолжай историю, проходи смены или спокойно исследуй город."
+	menu_start_button.text = "ПРОДОЛЖИТЬ ИСТОРИЮ ›" if chapter < 4 else "ПОВТОРИТЬ МАРШРУТ ›"
+	_layout()
+
+func set_chapter_result(chapter: int) -> void:
+	results_title.text = "ГЛАВА ЗАВЕРШЕНА"
+	results_detail.text += "\n\n"+CourierStory.ending(chapter)
+	_layout()
