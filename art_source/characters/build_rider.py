@@ -25,7 +25,7 @@ def mat(name,h,rough=.7,metal=0):
     p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=col(h);p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
     return m
 M={
- 'skin':mat('Warm porcelain skin','F4C3A9',.72),
+ 'skin':mat('Warm porcelain skin','E9C9BF',.84),
  'lip':mat('Peach lip','E08F84',.68),
  'soft':mat('Warm facial details','C78379',.75),
  'lash':mat('Deep cocoa lashes','442532',.65),
@@ -35,10 +35,10 @@ M={
  'irislight':mat('Cyan iris fibers','8ED9F3',.36),
  'pupil':mat('Pupil','182F55',.38),
  'glint':mat('Eye highlights','FFFFFF',.32),
- 'hair':mat('Red auburn hair','90343B',.59),
- 'hairlight':mat('Copper red hair highlights','AB4043',.57),
- 'hairdark':mat('Deep burgundy hair','70262E',.5),
- 'jacket':mat('Postal blue twill','145D89',.84),
+ 'hair':mat('Red auburn hair','9E3940',.66),
+ 'hairlight':mat('Copper red hair highlights','B64D50',.64),
+ 'hairdark':mat('Deep burgundy hair','772932',.65),
+ 'jacket':mat('Postal blue twill','246F98',.84),
  'jacketshadow':mat('Blue twill seams','0C4068',.78),
  'teal':mat('Opaque navy safety shorts and skirt','123D65',.83),
  'teallight':mat('Blue textile accent','38779D',.8),
@@ -51,7 +51,7 @@ M={
  'ivory':mat('Warm ivory trims','F5EFE2',.4),
  'logo':mat('Envelope logo cream','FFF7E6',.72),
  'navy':mat('Deep navy cap band and safety shorts','152A40',.82),
- 'skirt':mat('Pleated postal blue skirt','15547D',.84),
+ 'skirt':mat('Pleated postal blue skirt','216389',.84),
  'skirtshade':mat('Pleat inner shade','114B73',.86),
  'gold':mat('Gold braid and buttons','DEB35E',.43,.35),
  'sock':mat('White knee socks','F8F3E9',.86),
@@ -241,13 +241,22 @@ for zz in [-1,1]:
     foot=empty(prefix+'Foot',(hx,hy-.86,0))
     bpy.context.view_layer.update()
     tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.153,0)],[.076,.068,.057],'navy',thigh,sides=30,steps=18)
-    tube('Anatomical thigh '+prefix,[(hx,hy-.135,0),(hx,hy-.25,.001),(hx,hy-.35,.004),(hx,hy-.43,0)],[.058,.056,.049,.048],'skin',thigh,sides=34,steps=24)
-    ell('Knee '+prefix,(hx,hy-.43,0),(.048,.050,.048),'skin',thigh,seg=26,rings=17)
-    tube('White knee sock '+prefix,[(hx,hy-.43,0),(hx,hy-.48,0),(hx,hy-.57,-.007),(hx,hy-.67,.005),(hx,hy-.78,.004),(hx,hy-.86,0)],[.049,.048,.045,.043,.031,.030],'sock',shin,sides=32,steps=30)
-    tube('Ribbed sock hem '+prefix,[(hx,hy-.455,0),(hx,hy-.482,0)],[.052,.051],'sockshade',shin,sides=28,steps=6)
-    for rib in range(14):
-        a=rib*2*pi/14
-        line('Sock vertical knit',[(hx+.052*cos(a),hy-.455,.052*sin(a)),(hx+.051*cos(a),hy-.480,.051*sin(a))],.0008,'sock',shin)
+    # One continuous rounded thigh and knee surface. No co-planar sphere/cap
+    # intersection and no high-contrast ring around the flexing joint.
+    # The rounded tip extends 4 cm past the hinge and stays inside the sock
+    # through the full IK range. All geometry is tied to its original pivot.
+    points=[(hx,hy-.135,0),(hx,hy-.24,.001),(hx,hy-.34,.003),
+            (hx,hy-.40,.002),(hx,hy-.43,0),(hx,hy-.455,0),(hx,hy-.473,0)]
+    tube('Continuous anatomical thigh and knee '+prefix,points,
+         [(.057,.060),(.055,.057),(.050,.051),(.049,.050),(.048,.048),(.035,.035),(.002,.002)],
+         'skin',thigh,sides=44,steps=54)
+    # Rounded sock top wraps the joint just below the center. A low contrast
+    # finely ribbed single hem avoids the old stacked hard silver bracelets.
+    tube('White knee sock '+prefix,[(hx,hy-.438,0),(hx,hy-.47,0),(hx,hy-.56,-.007),(hx,hy-.67,.005),(hx,hy-.78,.004),(hx,hy-.86,0)],[.047,.048,.045,.043,.031,.030],'sock',shin,sides=36,steps=38)
+    tube('Ribbed sock hem '+prefix,[(hx,hy-.444,0),(hx,hy-.462,0)],[.0486,.0487],'sock',shin,sides=34,steps=6)
+    for rib in range(18):
+        a=rib*2*pi/18
+        line('Sock vertical knit',[(hx+.0487*cos(a),hy-.444,.0487*sin(a)),(hx+.0489*cos(a),hy-.461,.0489*sin(a))],.00045,'sockshade',shin)
     fy=hy-.86
     ell('Sculpted riding loafer', (hx,fy-.015,.048),(.049,.040,.101),'shoe',foot,seg=28,rings=20)
     bevelbox('Loafer layered outsole',(hx,fy-.047,.045),(.102,.017,.193),'sole',foot,bevel=.008)
@@ -320,13 +329,13 @@ def sculp(x,y,t,z):
     return z+bump(x,y)*max(0,cos(t))**3
 # Fine enough mesh to capture nose and contour, point tint blush gradient.
 v=[];f=[];colors=[];n=88;steps=56
-skin=col('F5C8B0');bl=col('EE9E9B')
+skin=col('E9C9BF');bl=col('D8AAAA')
 for j in range(steps+1):
     y=PROFILE[0][0]+(PROFILE[-1][0]-PROFILE[0][0])*j/steps
     w,d,cz=interpolate(PROFILE,y)
     for i in range(n):
         t=2*pi*i/n;x=w*sin(t);z=sculp(x,y,t,cz+d*cos(t));v.append((x,y,z))
-        a=.48*(exp(-((x-.049)/.021)**2)+exp(-((x+.049)/.021)**2))*exp(-((y-.606)/.016)**2)*max(0,cos(t))**3
+        a=.25*(exp(-((x-.049)/.021)**2)+exp(-((x+.049)/.021)**2))*exp(-((y-.606)/.016)**2)*max(0,cos(t))**3
         colors.append(tuple(skin[k]*(1-a)+bl[k]*a for k in range(3))+(1,))
 for j in range(steps):
     for i in range(n):a=j*n+i;bb=j*n+(i+1)%n;f.append((a,a+n,bb+n,bb))
@@ -526,20 +535,17 @@ line('Cap stylized envelope',[(-.008,.768,.131),(0,.761,.132),(.008,.768,.131)],
 for j in range(5):
     t=2*pi*j/5;ell('Sakura petal crest',(.010*cos(t),.778+.004*sin(t),.126),(.0033,.004,.0018),'gold',P_HEAD,seg=12,rings=7)
 # Ear earrings and original high collar already sculpted; no helmet straps.
-# Scooter fit: shift visible knee back from front fairing and raise the sole
-# to the actual deck surface (seat origin y=.94, deck upper y=.325). Apply
-# a smooth local deformation to all lower-body geometry including seams, boot
-# trims and soles. Hands/seat/face and satchel are untouched.
+# The standing rider no longer needs the previous seated lower-body deformation.
+# A fuller high ponytail silhouette is readable at chase-camera distance,
+# while the original hinge and sway animation remain unchanged.
 bpy.context.view_layer.update()
-for o in [o for o in scene.objects if o.type=='MESH' and o.parent==ROOT]:
-    world=o.matrix_world;inv=world.inverted()
+for o in [o for o in scene.objects if o.type=='MESH' and o.parent==P_HAIR and 'ribbon' not in o.name.lower()]:
     for vtx in o.data.vertices:
-        q=world @ vtx.co;x,y,z=q.x,q.z,-q.y
-        if y<.028 and z>.035:
-            # Center at bent knee; ease back to neutral at pelvis and ankle.
-            knee=-.062*exp(-((y+.171)/.145)**2)*max(0,min(1,(z-.035)/.10))
-            t=max(0,min(1,(-.34-y)/.27));lift=.053*t*t*(3-2*t)
-            vtx.co=inv @ Vector(b((x,y+lift,z+knee)))
+        # Blender local x is world x, local z is height, local y is rearward.
+        vtx.co.x *= 1.28
+        vtx.co.y *= 1.22
+        if vtx.co.z < 0:
+            vtx.co.z *= 1.22
 # Hair above the navy band remains under the crown; cap is intentionally
 # broader than scalp. Crop extruding tips only above band so fringe stays visible.
 bpy.context.view_layer.update()

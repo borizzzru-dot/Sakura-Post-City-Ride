@@ -30,8 +30,10 @@ func _run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	await capture("menu")
+	check_menu_layout()
 	root.size = Vector2i(1600,720)
 	await capture("menu-ultrawide")
+	check_menu_layout()
 	root.size = Vector2i(1280,720)
 	game.hud.menu_start_button.emit_signal("pressed")
 	await capture("ride")
@@ -47,21 +49,39 @@ func _run() -> void:
 		await physics_frame
 	await capture("delivery")
 	check_visual()
+	var locations: Array[Vector3] = [Vector3(-25,.04,165), Vector3(-159,.04,0), Vector3(226,.04,-55)]
 	for district in range(1,4):
-		for anchor: Node in game.markers:
-			if int(anchor.get_meta("district",0)) != district:
-				continue
-			game.rider.place_at((anchor as Node3D).global_position+Vector3(0.0,.04,-2.0),0.0)
-			game.rig.snap()
-			await capture("district-%d" % district)
-			break
+		var store: Node = root.get_node("ScoreStore")
+		store.story_chapter = district
+		game._start_story()
+		game.rider.place_at(locations[district-1],0.0)
+		game.hud.toast_time = 0.0
+		game.rig.snap()
+		await capture("district-%d" % district)
 	game.town.set_celebration(true)
-	game.rider.place_at(Vector3(0,.04,-66),0.0)
+	game.rider.place_at(Vector3(0,.04,-94),0.0)
 	game.rig.snap()
 	await capture("festival")
+	game.hud.set_results(1400,14,14,0,1400,true)
+	game.hud.set_chapter_result(3,CourierStory.reply("pearl_house"))
+	game.hud.set_mode("results")
+	await capture("final-letter")
+	check_panel_layout(game.hud.results_panel,"Final letter")
+	root.size = Vector2i(1600,720)
+	await capture("final-letter-ultrawide")
+	check_panel_layout(game.hud.results_panel,"Final letter ultrawide")
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
+
+func check_menu_layout() -> void:
+	check_panel_layout(game.hud.menu_panel,"Title menu")
+
+func check_panel_layout(control: Control, title: String) -> void:
+	var panel: Rect2 = control.get_global_rect()
+	if panel.position.x < -0.5 or panel.position.y < -0.5 or panel.end.x > game.hud.size.x+0.5 or panel.end.y > game.hud.size.y+0.5:
+		push_error(title+" outside safe logical canvas: "+str(panel)+" / "+str(game.hud.size))
+		failed = true
 
 func check_visual() -> void:
 	if game.rider.rider_model == null or game.rider.scooter_model == null or game.phase!="playing":

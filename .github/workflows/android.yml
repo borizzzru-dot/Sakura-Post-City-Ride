@@ -146,7 +146,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front none -camera-back none
+          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -camera-front none -camera-back none
           disable-animations: true
           script: /usr/bin/python3 scripts/ci/android_smoke.py build/Sakura-Post-QA.apk --package ru.borizzzru.sakurapost.qa --mode qa --output build/emulator-qa
       - name: Retain actual device screenshots and logcat
@@ -157,6 +157,39 @@ jobs:
           path: build/emulator-qa/
           if-no-files-found: ignore
           retention-days: 7
+
+  publish-emulator-evidence:
+    if: always() && startsWith(github.ref, 'refs/heads/candidate/')
+    needs: emulator-qa
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: sakura-android-emulator-api*
+          path: evidence
+      - name: Publish emulator screenshot PNGs only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir proof
+          find evidence -type f -name '*.png' -print0 | while IFS= read -r -d '' path; do
+            folder="$(basename "$(dirname "$path")")"
+            mkdir -p "proof/$folder"
+            cp -- "$path" "proof/$folder/"
+          done
+          cd proof
+          git init
+          git config user.name "Sakura QA"
+          git config user.email "actions@github.invalid"
+          git add -- .
+          git diff --cached --quiet && exit 0
+          git commit -m "Actual Android emulator renders of ${GITHUB_SHA}"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=Authorization: Basic $auth" push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/evidence/sakura-android-${GITHUB_RUN_ID}"
 
   signed-release-build:
     if: github.event_name == 'workflow_dispatch' && inputs.signed_release && github.ref == 'refs/heads/main'
@@ -223,7 +256,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front none -camera-back none
+          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -camera-front none -camera-back none
           disable-animations: true
           script: /usr/bin/python3 scripts/ci/android_smoke.py build/Sakura-Post-City-Ride.apk --package ru.borizzzru.sakurapost --mode release --output build/emulator-release
       - name: Exact signed APK launch evidence

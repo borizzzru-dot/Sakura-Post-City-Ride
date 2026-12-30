@@ -163,7 +163,8 @@ func _build_menu() -> void:
 	menu_panel = PanelContainer.new()
 	menu_panel.name = "MainMenu"
 	add_child(menu_panel)
-	var content: VBoxContainer = _box(menu_panel, 28)
+	var content: VBoxContainer = _box(menu_panel, 18)
+	content.add_theme_constant_override("separation", 7)
 	var eyebrow := _label("ПОЧТОВАЯ СЛУЖБА • SAKURA", 15, TEAL, true)
 	content.add_child(eyebrow)
 	var title := _label("SAKURA POST", 36, CREAM, true)
@@ -220,10 +221,11 @@ func _build_results() -> void:
 	results_panel = PanelContainer.new()
 	results_panel.name = "ShiftResults"
 	add_child(results_panel)
-	var content := _box(results_panel, 30)
+	var content := _box(results_panel, 20)
+	content.add_theme_constant_override("separation",8)
 	results_title = _label("СМЕНА ЗАВЕРШЕНА", 31, GOLD, true)
 	content.add_child(results_title)
-	results_detail = _label("", 20, CREAM)
+	results_detail = _label("", 18, CREAM)
 	results_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(results_detail)
 	var again := _button("НОВАЯ СМЕНА  ›", true)
@@ -283,7 +285,7 @@ func _layout() -> void:
 	var panel_width: float = clampf(w * 0.44, 455.0, 550.0)
 	menu_panel.size = Vector2(panel_width, 0.0)
 	menu_panel.position = Vector2(safe_left + 34.0, maxf(safe_top+18.0, (h - menu_panel.size.y) / 2.0))
-	var center_width: float = clampf(w * 0.45, 420.0, 590.0)
+	var center_width: float = clampf(w * 0.49, 440.0, 650.0)
 	for panel in [pause_panel, results_panel]:
 		panel.size = Vector2(center_width, panel.get_combined_minimum_size().y)
 		panel.position = (Vector2(w, h) - panel.size) * 0.5
@@ -366,7 +368,7 @@ func _draw() -> void:
 	_text("БАЛЛЫ", Vector2(left+16,top+25), 13, MUTED, true)
 	_text(str(score), Vector2(left+16,top+61), 32, GOLD, true)
 	_text("ПИСЬМА  %d / %d" % [letters,total], Vector2(left+16,top+86), 15, CREAM, true)
-	var time_rect := Rect2(left,top+113,144,57)
+	var time_rect := Rect2(left,top+113,166,57)
 	_glass(time_rect,DARK_GLASS,14)
 	var secs: int = ceili(maxf(0.0,seconds_left))
 	_text("СМЕНА" if seconds_left>=0.0 else ("ИСТОРИЯ" if play_kind=="story" else "ПРОГУЛКА"),time_rect.position+Vector2(14,19),12,MUTED,true)
@@ -413,7 +415,7 @@ func _draw() -> void:
 		if not line.is_empty():
 			lines.append(line)
 		var popup_height: float = 24.0 + lines.size()*26.0
-		var popup := Rect2((w-popup_width)*0.5,h-safe_bottom-109.0-popup_height,popup_width,popup_height)
+		var popup := Rect2((w-popup_width)*0.5,safe_top+119.0,popup_width,popup_height)
 		_glass(popup,Color(0.055,0.12,0.15,0.96),17)
 		for i in range(lines.size()):
 			_center(lines[i],popup.position.x,popup.position.y+28.0+i*26.0,popup.size.x,20,GOLD,true)
@@ -552,10 +554,12 @@ func _input(event: InputEvent) -> void:
 func set_story(chapter: int) -> void:
 	chapter_title.text = CourierStory.title(chapter)
 	story_description.text = CourierStory.intro(chapter) if chapter < 4 else "Все четыре района открыты. Сакура ждёт новых писем и встреч. Продолжай историю, проходи смены или спокойно исследуй город."
-	menu_start_button.text = "ПРОДОЛЖИТЬ ИСТОРИЮ ›" if chapter < 4 else "ПОВТОРИТЬ МАРШРУТ ›"
+	menu_start_button.text = ("НАЧАТЬ ИСТОРИЮ ›" if chapter == 0 and ScoreStore.story_checkpoint.is_empty() else "ПРОДОЛЖИТЬ ИСТОРИЮ ›") if chapter < 4 else "ПОВТОРИТЬ МАРШРУТ ›"
 	_layout()
+	call_deferred("_layout")
 
 func set_chapter_result(chapter: int, final_reply: String = "") -> void:
 	results_title.text = "ГЛАВА ЗАВЕРШЕНА"
 	results_detail.text += "\n\n"+final_reply+"\n\n"+CourierStory.ending(chapter)
 	_layout()
+	call_deferred("_layout")
