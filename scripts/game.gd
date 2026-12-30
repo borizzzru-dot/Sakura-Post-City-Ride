@@ -308,8 +308,17 @@ func reset_position() -> void:
 	_update_hud()
 
 func _notification(what: int) -> void:
-	if OS.has_feature("android") and what == NOTIFICATION_APPLICATION_PAUSED and phase == "playing":
-		pause_ride()
+	if not OS.has_feature("android") or hud == null:
+		return
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		if phase == "playing":
+			pause_ride()
+		hud.clear_touch()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		hud.clear_touch()
+		get_viewport().gui_release_focus()
+		hud.call_deferred("_layout")
+		_qa("SAKURA_QA_APP_FOREGROUND")
 
 func try_deliver() -> bool:
 	if phase != "playing" or pending_finish:

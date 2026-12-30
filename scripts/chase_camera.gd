@@ -35,7 +35,7 @@ func follow(value: PostalScooter) -> void:
 	snap()
 
 func set_view(mode: String) -> void:
-	if mode in ["hero", "portrait", "proof_portrait", "proof_body", "chase", "wide", "front"]:
+	if mode in ["hero", "portrait", "proof_portrait", "proof_body", "proof_kick", "chase", "wide", "front"]:
 		view_mode = mode
 		manual_orbit = 0.0
 
@@ -50,6 +50,8 @@ func orbit(amount: float) -> void:
 func _target_yaw() -> float:
 	if view_mode in ["portrait","proof_portrait"]:
 		return subject.rotation.y+0.32+manual_orbit
+	if view_mode == "proof_kick":
+		return subject.rotation.y - 1.36
 	if view_mode == "proof_body":
 		return subject.rotation.y + 0.54 + manual_orbit
 	if view_mode == "hero":
@@ -61,7 +63,7 @@ func _target_yaw() -> float:
 func _target_pitch() -> float:
 	if view_mode in ["portrait","proof_portrait"]:
 		return -0.03
-	if view_mode == "proof_body":
+	if view_mode in ["proof_body","proof_kick"]:
 		return -0.08
 	if view_mode == "hero":
 		return -0.14
@@ -76,7 +78,7 @@ func _target_length() -> float:
 		return 0.73
 	if view_mode=="portrait":
 		return 1.15
-	if view_mode == "proof_body":
+	if view_mode in ["proof_body","proof_kick"]:
 		return 2.55
 	if view_mode == "hero":
 		return 2.9
@@ -89,7 +91,7 @@ func _target_length() -> float:
 func _target_pos() -> Vector3:
 	if view_mode in ["portrait","proof_portrait"]:
 		return subject.global_position + Vector3(0.0,1.46,-0.15)
-	if view_mode == "proof_body":
+	if view_mode in ["proof_body","proof_kick"]:
 		return subject.global_position + Vector3(0.0,0.86,-0.08)
 	var p: Vector3 = subject.global_position + Vector3(0.0, 1.30, 0.0)
 	if view_mode == "hero":
@@ -112,7 +114,7 @@ func snap() -> void:
 	pivot.rotation.x = _target_pitch()
 	arm.spring_length = _target_length()
 	camera.h_offset = _horizontal_offset()
-	camera.fov = 38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode=="proof_body" else 62.0))
+	camera.fov = 38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode in ["proof_body","proof_kick"] else 62.0))
 
 func _physics_process(delta: float) -> void:
 	if subject == null:
@@ -123,5 +125,5 @@ func _physics_process(delta: float) -> void:
 	pivot.rotation.x = lerpf(pivot.rotation.x, _target_pitch(), weight)
 	arm.spring_length = lerpf(arm.spring_length, _target_length(), weight)
 	var offset: float = _horizontal_offset()
-	camera.fov = lerpf(camera.fov,38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode=="proof_body" else 62.0)),weight)
+	camera.fov = lerpf(camera.fov,38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode in ["proof_body","proof_kick"] else 62.0)),weight)
 	camera.h_offset = lerpf(camera.h_offset, offset, weight)

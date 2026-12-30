@@ -35,6 +35,11 @@ var results_panel: PanelContainer
 var results_again: Button
 var menu_start_button: Button
 var portrait_button: Button
+var pause_resume_button: Button
+var pause_restart_button: Button
+var pause_menu_button: Button
+var pause_touch_index: int = -1
+var pause_touch_button: Button
 var story_description: Label
 var chapter_title: Label
 var free_button: Button
@@ -214,15 +219,15 @@ func _build_pause() -> void:
 	var content := _box(pause_panel, 26)
 	content.add_child(_label("ПАУЗА", 34, CREAM, true))
 	content.add_child(_label("Письма подождут. Продолжай, когда удобно.", 16, MUTED))
-	var resume := _button("ПРОДОЛЖИТЬ", true)
-	content.add_child(resume)
-	resume.pressed.connect(func() -> void: resume_requested.emit())
-	var restart := _button("Начать смену заново")
-	content.add_child(restart)
-	restart.pressed.connect(func() -> void: restart_requested.emit())
-	var menu := _button("В главное меню")
-	content.add_child(menu)
-	menu.pressed.connect(func() -> void: menu_requested.emit())
+	pause_resume_button = _button("ПРОДОЛЖИТЬ", true)
+	content.add_child(pause_resume_button)
+	pause_resume_button.pressed.connect(func() -> void: resume_requested.emit())
+	pause_restart_button = _button("Начать смену заново")
+	content.add_child(pause_restart_button)
+	pause_restart_button.pressed.connect(func() -> void: restart_requested.emit())
+	pause_menu_button = _button("В главное меню")
+	content.add_child(pause_menu_button)
+	pause_menu_button.pressed.connect(func() -> void: menu_requested.emit())
 
 func _build_results() -> void:
 	results_panel = PanelContainer.new()
@@ -491,6 +496,8 @@ func drive_brake() -> bool:
 	return has_role("brake")
 
 func clear_touch() -> void:
+	pause_touch_index = -1
+	pause_touch_button = null
 	touches.clear()
 	stick_finger = -99999
 	joy_vector = Vector2.ZERO
@@ -537,7 +544,35 @@ func _touch_end(index: int) -> bool:
 	queue_redraw()
 	return true
 
+func _paused_touch(event: InputEventScreenTouch) -> void:
+	# Android's compatibility mouse-emulation can retain stale press state
+	# across Activity suspension. Use the actual touch sequence for pause UI.
+	if event.pressed and not event.canceled:
+		if pause_touch_button != null:
+			get_viewport().set_input_as_handled()
+			return
+		for button: Button in [pause_resume_button,pause_restart_button,pause_menu_button]:
+			if button.get_global_rect().has_point(event.position):
+				pause_touch_index = event.index
+				pause_touch_button = button
+				get_viewport().set_input_as_handled()
+				if OS.is_debug_build():
+					print("SAKURA_QA_PAUSE_TOUCH_DOWN")
+				return
+	elif event.index == pause_touch_index and pause_touch_button != null:
+		var button: Button = pause_touch_button
+		pause_touch_button = null
+		pause_touch_index = -1
+		get_viewport().set_input_as_handled()
+		if OS.is_debug_build():
+			print("SAKURA_QA_PAUSE_TOUCH_UP")
+		if not event.canceled and button.get_global_rect().has_point(event.position):
+			button.pressed.emit()
+
 func _input(event: InputEvent) -> void:
+	if mode == "paused" and event is InputEventScreenTouch:
+		_paused_touch(event as InputEventScreenTouch)
+		return
 	if mode != "playing":
 		return
 	var consumed: bool = false

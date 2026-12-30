@@ -73,6 +73,7 @@ def main(args):
                      "-c", "android.intent.category.LAUNCHER", "-p", pkg)
         require("Status: ok" in result or "Activity:" in result, result)
         wait_until(alive, 40, "Game process failed to launch")
+        wait_until(lambda: any(pkg in line for line in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus=" in line), 45, "Game window did not gain focus")
 
     def marker(name):
         if args.mode == "qa":
@@ -120,6 +121,11 @@ def main(args):
         adb("shell","wm","size","720x1600")
         adb("shell","wm","density","240")
         adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
+        # Stabilize the test display before launching the native activity.
+        # Avoid emulator-specific configuration recreation while Godot starts.
+        adb("shell","settings","put","system","accelerometer_rotation","0")
+        adb("shell","settings","put","system","user_rotation","1")
+        time.sleep(4)
         require("Success" in adb("install", "-r", str(apk), timeout=120), "Package installation failed")
         require("package:"+pkg in adb("shell", "pm", "list", "packages", pkg), "Package not installed")
         adb("logcat", "-c")
@@ -147,11 +153,15 @@ def main(args):
         marker("SAKURA_QA_STEER")
         screenshot("03-controls")
         require(alive(), "Game stopped after controls")
+        foreground_count = logs().count("SAKURA_QA_APP_FOREGROUND") if args.mode=="qa" else 0
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
         marker("SAKURA_QA_PAUSE_RIDE")
         time.sleep(3)
         launch()
+        if args.mode=="qa":
+            wait_until(lambda: logs().count("SAKURA_QA_APP_FOREGROUND")>foreground_count,45,"Godot did not receive application resume")
         pause,pause_target = wait_menu("04-pause",centered=True)
+        # Confirm the first real tap after foreground resumes the game.
         touch(pause,*pause_target)
         marker("SAKURA_QA_RESUME_RIDE")
         end = time.monotonic()+100
@@ -182,7 +192,12 @@ def main(args):
                           "screenshots":6,"hardware_gpu":False}, indent=2))
     finally:
         try:
-            (out / "logcat.txt").write_text(logs(), encoding="utf-8")
+            records = logs()
+            (out / "logcat.txt").write_text(records, encoding="utf-8")
+            print("APP_QA_EVENTS:")
+            for line in records.splitlines():
+                if "SAKURA_QA_" in line:
+                    print(line)
         except subprocess.SubprocessError:
             pass
 

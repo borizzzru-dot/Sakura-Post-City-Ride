@@ -79,7 +79,7 @@ func _load_visuals() -> void:
 	else:
 		rider_model.name = "SakuraRider"
 		satchel_pivot = rider_model.find_child("SatchelPivot", true, false) as Node3D
-		rider_model.position = Vector3(0.0, 0.86, -0.23)
+		rider_model.position = Vector3(0.0, 0.94, -0.23)
 		visual.add_child(rider_model)
 		for side in ["Left", "Right"]:
 			for segment in ["Thigh", "Shin", "Foot"]:
@@ -221,17 +221,28 @@ func _solve_leg(side: String, hip: Vector3, ankle_target: Vector3) -> void:
 func _pose_legs(weight: float) -> void:
 	# Left sole always on deck; right foot drifts out, sweeps backward,
 	# then lifts and returns before the next impulse.
-	var left := Vector3(0.042, -0.665, 0.15)
-	var right := Vector3(-0.043, -0.665, -0.02)
-	if absf(speed) < 0.17 and weight < 0.05:
-		right = Vector3(-0.23, -0.802, 0.0)
+	# Higher standing pelvis avoids the old crouched pose. A controlled
+	# 4cm drop during propulsion gives the ground-side foot real reach.
+	# Hands remain within the raised grip radius through the cycle.
+	var resting_on_road: bool = absf(speed) < 0.17 and weight < 0.05
+	var drop: float = 0.025 if resting_on_road else 0.04 * weight
+	rider_model.position.y = 0.94 - drop
+	var y_offset: float = rider_model.position.y - 0.86
+	# Ankle zero of the actual shoe is 0.055m above sole; target deck
+	# is 0.14m, road 0.00m. Adjust for pelvis height, not the ground.
+	var deck_y: float = -0.665 - y_offset
+	var road_y: float = -0.802 - y_offset
+	var left := Vector3(0.042, deck_y, 0.15)
+	var right := Vector3(-0.043, deck_y, -0.02)
+	if resting_on_road:
+		right = Vector3(-0.19, road_y, 0.0)
 	var kick := right
 	if kick_phase < 0.14:
-		kick = Vector3(-0.23, lerpf(-0.665, -0.802, kick_phase / 0.14), 0.13)
+		kick = Vector3(-0.195, lerpf(deck_y, road_y, kick_phase / 0.14), 0.105)
 	elif kick_phase < 0.61:
-		kick = Vector3(-0.23, -0.802, lerpf(0.13, -0.28, (kick_phase - 0.14) / 0.47))
+		kick = Vector3(-0.195, road_y, lerpf(0.105, -0.225, (kick_phase - 0.14) / 0.47))
 	else:
 		var u: float = (kick_phase - 0.61) / 0.39
-		kick = Vector3(-0.23, -0.802 + sin(PI * u * 0.5) * 0.19, lerpf(-0.28, 0.13, u))
+		kick = Vector3(-0.195, road_y + sin(PI * u * 0.5) * 0.19, lerpf(-0.225, 0.105, u))
 	_solve_leg("Left", Vector3(0.077, HIP_Y, 0.0), left)
 	_solve_leg("Right", Vector3(-0.077, HIP_Y, 0.0), right.lerp(kick, weight))

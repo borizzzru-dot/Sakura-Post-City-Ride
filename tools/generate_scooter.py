@@ -151,20 +151,24 @@ for sign in (-1,1):
 rod("Curved front neck",(0,.109,.36),(0,.33,.54),.029,rose,root)
 box("Folding hinge block",(0,.289,.519),(.089,.081,.076),chrome,root,.008)
 rod("Hinge axle",(-.050,.29,.52),(.050,.29,.52),.012,gold,root,12)
-# The standing courier's grips are at world (±.25,1.151,.373).
+# The standing courier's grips are at world (±.25,1.216,.373).
 rod("Telescoping lower steering mast",(0,.32,.54),(0,.74,.46),.025,rose,front)
-rod("Telescoping upper steering mast",(0,.73,.46),(0,1.151,.373),.018,chrome,front)
+rod("Telescoping upper steering mast",(0,.73,.46),(0,1.216,.373),.018,chrome,front)
 rod("Steering clamp", (0,.70,.469),(0,.76,.456),.029,teal,front)
 rod("Height adjustment bolt",(-.033,.73,.462),(.033,.73,.462),.008,gold,front,12)
-rod("T bar straight",(-.27,1.151,.373),(.27,1.151,.373),.014,chrome,front)
+rod("T bar straight",(-.27,1.216,.373),(.27,1.216,.373),.014,chrome,front)
 for sign in (-1,1):
-    rod("Soft ribbed grip "+str(sign),(sign*.184,1.151,.373),(sign*.293,1.151,.373),.023,teal,front,24)
+    rod("Soft ribbed grip "+str(sign),(sign*.184,1.216,.373),(sign*.293,1.216,.373),.023,teal,front,24)
     for k in range(5):
-        rod("Grip molded rib "+str(sign)+str(k),(sign*(.194+k*.020),1.151,.373),(sign*(.198+k*.020),1.151,.373),.024,rubber_edge,front,16)
-    rod("Endcap "+str(sign),(sign*.289,1.151,.373),(sign*.300,1.151,.373),.023,gold,front,16)
+        rod("Grip molded rib "+str(sign)+str(k),(sign*(.194+k*.020),1.216,.373),(sign*(.198+k*.020),1.216,.373),.024,rubber_edge,front,16)
+    rod("Endcap "+str(sign),(sign*.289,1.216,.373),(sign*.300,1.216,.373),.023,gold,front,16)
 # Bell and rear reflectors, original postal embellishment and manual brake.
-ell("Brass bell",(-.125,1.197,.373),(.051,.039,.051),gold,front,24,12)
-rod("Bell lever",(-.12,1.190,.393),(-.165,1.202,.41),.006,chrome,front,12)
+# Real two-piece saddle collar around bar and short upright bracket supporting bell.
+rod('Bell bar clamp',(-.139,1.216,.373),(-.111,1.216,.373),.022,teal,front,20)
+rod('Bell upright mounting bracket',(-.125,1.224,.373),(-.125,1.249,.373),.010,chrome,front,16)
+rod('Bell clamp screw',(-.141,1.220,.373),(-.143,1.220,.398),.006,gold,front,12)
+ell("Brass bell",(-.125,1.264,.373),(.051,.039,.051),gold,front,24,12)
+rod("Bell lever",(-.12,1.256,.393),(-.165,1.268,.41),.006,chrome,front,12)
 box("Rear safety reflector",(0,.225,-.695),(.073,.032,.015),tail,root,.003)
 box("Front safety reflector",(0,.50,.51),(.047,.066,.015),cream,front,.004)
 for k in range(5):

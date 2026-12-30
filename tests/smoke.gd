@@ -90,8 +90,13 @@ func _run() -> void:
 	game.pause_ride()
 	await frames(8)
 	check(game.phase=="paused" and is_equal_approx(game.session.remaining,time), "pause freezes mission timer")
-	game.resume_ride()
-	check(game.phase=="playing", "resume")
+	var resume_at: Vector2 = game.hud.pause_resume_button.get_global_rect().get_center()
+	touch(7,resume_at,true)
+	touch(7,resume_at,false,true)
+	check(game.phase=="paused","cancelled resume touch leaves pause")
+	touch(8,resume_at,true)
+	touch(8,resume_at,false)
+	check(game.phase=="playing", "resume via direct touch sequence")
 	# Each subsequent address exercises actual colliders and HUD delivery
 	# callback; repositioning here is isolated test setup, not a gameplay shortcut.
 	game.reset_position()
