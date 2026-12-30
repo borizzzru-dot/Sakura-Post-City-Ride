@@ -34,12 +34,18 @@ func _run() -> void:
 	game.hud.portrait_button.emit_signal("pressed")
 	await capture("menu-portrait")
 	game.hud.visible = false
+	var face_anim: AnimationPlayer = game.rider.rider_model.find_child("AnimationPlayer",true,false) as AnimationPlayer
+	if face_anim != null:
+		face_anim.seek(0.10,true)
+		face_anim.pause()
 	game.rig.set_view("proof_portrait")
 	game.rig.snap()
 	await capture("sakura-portrait-proof")
 	game.rig.set_view("proof_body")
 	game.rig.snap()
 	await capture("sakura-body-proof")
+	if face_anim != null:
+		face_anim.play("RideIdle")
 	game.hud.visible = true
 	game.rig.set_view("hero")
 	game.rig.snap()
