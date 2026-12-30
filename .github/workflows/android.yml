@@ -159,8 +159,8 @@ jobs:
           retention-days: 7
 
   publish-emulator-evidence:
-    if: always() && startsWith(github.ref, 'refs/heads/candidate/')
-    needs: emulator-qa
+    if: always() && needs.build-qa.result == 'success' && startsWith(github.ref, 'refs/heads/candidate/')
+    needs: [build-qa, emulator-qa]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

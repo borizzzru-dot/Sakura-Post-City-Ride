@@ -227,6 +227,9 @@ func _build_results() -> void:
 	content.add_child(results_title)
 	results_detail = _label("", 18, CREAM)
 	results_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A hidden results panel starts at width zero; a minimum readable width
+	# prevents autowrap calculating hundreds of one-character rows.
+	results_detail.custom_minimum_size.x = 390.0
 	content.add_child(results_detail)
 	var again := _button("НОВАЯ СМЕНА  ›", true)
 	content.add_child(again)
@@ -287,7 +290,7 @@ func _layout() -> void:
 	menu_panel.position = Vector2(safe_left + 34.0, maxf(safe_top+18.0, (h - menu_panel.size.y) / 2.0))
 	var center_width: float = clampf(w * 0.49, 440.0, 650.0)
 	for panel in [pause_panel, results_panel]:
-		panel.size = Vector2(center_width, panel.get_combined_minimum_size().y)
+		panel.size = Vector2(center_width, 0.0)
 		panel.position = (Vector2(w, h) - panel.size) * 0.5
 	stick_center = Vector2(safe_left + 127.0, h - safe_bottom - 117.0)
 	gas_center = Vector2(w - safe_right - 105.0, h - safe_bottom - 106.0)
