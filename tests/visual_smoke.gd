@@ -59,13 +59,27 @@ func _run() -> void:
 	for i in range(32):
 		await physics_frame
 	await capture("sakura-motion-proof")
-	game.rig.set_view("front")
+	game.rig.set_view("proof_kick")
 	game.rig.snap()
-	for i in range(36):
+	var planted: bool = false
+	for i in range(120):
 		await physics_frame
-		if game.rider.kick_phase>0.38 and game.rider.kick_phase<0.55:
+		if game.rider.kick_phase>0.45 and game.rider.kick_phase<0.57 and game.rider.kick_blend>0.95:
+			planted = true
 			break
+	if not planted:
+		push_error("No actual planted kick pose at speed")
+		failed = true
+	var foot: Node3D = game.rider.leg_nodes["RightFoot"]
+	var deck: Node3D = game.rider.leg_nodes["LeftFoot"]
+	if foot.global_position.y >= deck.global_position.y - 0.08:
+		push_error("Kick foot not grounded beneath deck foot")
+		failed = true
+	# Freeze the real rider at the selected rendered phase for evidence only.
+	game.rider.set_physics_process(false)
+	game.rig.snap()
 	await capture("sakura-kick-proof")
+	game.rider.set_physics_process(true)
 	Input.action_release("ride_accel")
 	game.reset_position()
 	game.rig.set_view("front")

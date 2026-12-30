@@ -184,9 +184,9 @@ def skirt_shell():
         for k in range(n):
             t=2*pi*k/n;front=max(0,cos(t));back=max(0,-cos(t))
             # hem is high/forward over bent thighs, lower at sides; full coverage
-            w=.137+(.190-.137)*u**.54
-            dep=.095+(.117-.095)*u**.60 + .024*front*u**.84
-            cy=.079+(-.135+.014*front+.010*back-.079)*u
+            w=.137+(.216-.137)*u**.54
+            dep=.095+(.148-.095)*u**.60 + .044*front*u**.84
+            cy=.079+(-.141+.010*front+.010*back-.079)*u
             phase=(k%6)/6.0
             ridge=.82*sin(2*pi*phase)+.18*sin(4*pi*phase)
             amp=(.001+.011*u**1.2)*ridge

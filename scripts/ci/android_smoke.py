@@ -73,6 +73,7 @@ def main(args):
                      "-c", "android.intent.category.LAUNCHER", "-p", pkg)
         require("Status: ok" in result or "Activity:" in result, result)
         wait_until(alive, 40, "Game process failed to launch")
+        wait_until(lambda: any(pkg in line for line in adb("shell","dumpsys","window").splitlines() if "mCurrentFocus=" in line), 45, "Game window did not gain focus")
 
     def marker(name):
         if args.mode == "qa":
@@ -153,6 +154,21 @@ def main(args):
         launch()
         pause,pause_target = wait_menu("04-pause",centered=True)
         touch(pause,*pause_target)
+        # SurfaceFlinger can expose a paused frame before Android accepts taps
+        # after activity resume. Retry only while the same pause button exists.
+        for attempt in range(5):
+            time.sleep(3)
+            if args.mode=="qa" and "SAKURA_QA_RESUME_RIDE" in logs():
+                break
+            raw = adb("exec-out","screencap","-p",binary=True)
+            im = Image.open(BytesIO(raw)).convert("RGB")
+            retry_target = primary_button(im,True)
+            if retry_target is None:
+                break
+            if attempt==0:
+                touch(im,*retry_target)
+            else:
+                touch(im,*retry_target,end=retry_target,ms=180)
         marker("SAKURA_QA_RESUME_RIDE")
         end = time.monotonic()+100
         resumed = False
