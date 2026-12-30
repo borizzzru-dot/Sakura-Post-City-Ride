@@ -341,6 +341,9 @@ func _notification(what: int) -> void:
 		get_viewport().gui_release_focus()
 		hud.call_deferred("_layout")
 		_qa("SAKURA_QA_APP_FOREGROUND")
+		if OS.is_debug_build() and phase=="paused":
+			hud.call_deferred("_foreground_probe")
+		print("SAKURA_QA_INSETS screen=",DisplayServer.screen_get_size()," safe=",DisplayServer.get_display_safe_area()," window=",DisplayServer.window_get_size()," viewport=",get_viewport().get_visible_rect()," transform=",get_viewport().get_screen_transform())
 
 func try_deliver() -> bool:
 	if phase != "playing" or pending_finish:

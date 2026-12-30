@@ -544,6 +544,16 @@ func _touch_end(index: int) -> bool:
 	queue_redraw()
 	return true
 
+func _foreground_probe() -> void:
+	# Diagnostic-only repaint. The real pause button stays at same location,
+	# but its caption changes clearly, proving this isn't a stale surface.
+	for index in range(5):
+		if mode!="paused":
+			return
+		pause_resume_button.text = "ПРОДОЛЖИТЬ • " + ("А" if index%2==0 else "Б")
+		print("SAKURA_QA_PROBE_FRAME ",index," bounds=",pause_resume_button.get_global_rect())
+		await get_tree().create_timer(0.8,true).timeout
+
 func _paused_touch(event: InputEventScreenTouch) -> void:
 	if OS.is_debug_build():
 		print("SAKURA_QA_PAUSED_EVENT pos=",event.position," pressed=",event.pressed," button=",pause_resume_button.get_global_rect())
@@ -572,6 +582,8 @@ func _paused_touch(event: InputEventScreenTouch) -> void:
 			button.pressed.emit()
 
 func _input(event: InputEvent) -> void:
+	if mode == "paused" and OS.is_debug_build() and (event is InputEventScreenTouch or event is InputEventMouseButton):
+		print("SAKURA_QA_INPUT ",event.as_text())
 	if mode == "paused" and event is InputEventScreenTouch:
 		_paused_touch(event as InputEventScreenTouch)
 		return
