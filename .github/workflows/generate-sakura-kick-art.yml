@@ -36,6 +36,9 @@ jobs:
           test "$GITHUB_REF" = refs/heads/art/sakura-kick-scooter
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          mkdir -p docs/art-review
+          cp build/standing/rider_portrait.png build/standing/rider_three_quarter.png build/standing/rider_rear.png build/standing/rider_mesh_stats.json docs/art-review/
+          git add docs/art-review
           git add assets/characters/sakura_rider.glb assets/vehicles/sakura_scooter.glb art_source/characters/sakura_rider.blend art_source/vehicles/sakura_scooter.blend
           git commit -m 'Regenerate standing courier and unpowered kick scooter from original source'
           git push origin HEAD:refs/heads/art/sakura-kick-scooter
