@@ -1,0 +1,19 @@
+{
+  "meshes": 23,
+  "vertices": 31195,
+  "triangles": 60115,
+  "material_slots": 23,
+  "materials": [
+    "Hand-painted porcelain complexion",
+    "Postal palette \u2014 eyes and leather",
+    "Postal palette \u2014 gold fittings",
+    "Postal palette \u2014 matte cloth skin hair"
+  ],
+  "axis": "Godot +Y up, +Z forward",
+  "hip_origin": [
+    0,
+    0,
+    0
+  ],
+  "age": 25
+}
