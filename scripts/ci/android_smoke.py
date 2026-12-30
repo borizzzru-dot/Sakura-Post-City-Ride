@@ -76,43 +76,70 @@ def main(args):
 
     def marker(name):
         if args.mode == "qa":
-            wait_until(lambda: name in logs(), 40, "Missing real UI event marker: " + name)
+            wait_until(lambda: name in logs(), 120, "Missing real UI event marker: " + name)
+
+    def primary_button(im):
+        scan = im.resize((320,180))
+        groups = []
+        for y in range(8,172):
+            line = []
+            for x in range(5,142):
+                r,g,b = scan.getpixel((x,y))
+                if r > 190 and 120 < g < 230 and b < 170 and r > g and g-b > 40:
+                    line.append(x)
+            if len(line) >= 64:
+                if not groups or y > groups[-1][-1][0]+1:
+                    groups.append([])
+                groups[-1].append((y,line))
+        if not groups:
+            return None
+        target = max(groups,key=len)
+        if len(target) < 4:
+            return None
+        mid = target[len(target)//2]
+        return ((min(mid[1])+max(mid[1]))/640,mid[0]/180)
+
+    def wait_menu(name):
+        # Scene can signal _ready before the first GPU frame reaches SurfaceFlinger.
+        # Wait for the actual button to appear, not merely the Godot splash.
+        end = time.monotonic()+135
+        while time.monotonic()<end:
+            raw = adb("exec-out","screencap","-p",binary=True)
+            im = Image.open(BytesIO(raw)).convert("RGB")
+            if im.width>im.height and im.width>=640 and im.height>=360:
+                im.save(out/f"{name}.png")
+                target = primary_button(im)
+                if target is not None:
+                    return im,target
+            time.sleep(2)
+        raise AssertionError("Story menu was not drawn within 135 s")
 
     try:
+        # This is a disposable AVD, not a user's phone. Keep actual 20:9 ratio
+        # but use 720p to avoid starving a CPU-only graphics backend.
+        adb("shell","wm","size","720x1600")
+        adb("shell","wm","density","240")
+        adb("shell","settings","put","secure","immersive_mode_confirmations","confirmed")
         require("Success" in adb("install", "-r", str(apk), timeout=120), "Package installation failed")
         require("package:"+pkg in adb("shell", "pm", "list", "packages", pkg), "Package not installed")
         adb("logcat", "-c")
         launch()
         marker("SAKURA_QA_MENU_READY")
-        time.sleep(4)
-        menu = screenshot("01-menu")
-        # Locate the distinct gold primary button on the left menu, rather
-        # than using stale coordinates that could tap a different mode.
-        scan = menu.resize((320, 180))
-        hits = []
-        for y in range(8, 172):
-            line = []
-            for x in range(12, 142):
-                r,g,b = scan.getpixel((x,y))
-                if r > 190 and 120 < g < 230 and b < 170 and r > g and g-b > 40:
-                    line.append(x)
-            if len(line) >= 70:
-                hits.append((y,line))
-        require(len(hits)>=4, "Primary story button not found on menu")
-        groups = []
-        for entry in hits:
-            if not groups or entry[0] > groups[-1][-1][0]+1:
-                groups.append([])
-            groups[-1].append(entry)
-        target = max(groups, key=len)
-        require(len(target)>=4,"No solid primary button visible")
-        mid=target[len(target)//2]
-        touch(menu,(min(mid[1])+max(mid[1]))/640,mid[0]/180)
+        menu,target = wait_menu("01-menu")
+        touch(menu,*target)
         marker("SAKURA_QA_START_RIDE")
-        time.sleep(4)
-        game = screenshot("02-ride")
-        diff = ImageStat.Stat(ImageChops.difference(menu.resize((90, 50)), game.resize((90, 50)))).mean
-        require(sum(diff)/3 > 3, "No visible change after tapping actual Start menu")
+        end = time.monotonic()+100
+        game = None
+        while time.monotonic()<end:
+            im = screenshot("02-ride")
+            diff = ImageStat.Stat(ImageChops.difference(menu.resize((90,50)),im.resize((90,50)))).mean
+            world = im.crop((int(im.width*.28),int(im.height*.32),int(im.width*.72),int(im.height*.72))).resize((120,80))
+            world_variation = max(ImageStat.Stat(world).stddev)
+            if primary_button(im) is None and sum(diff)/3>3 and world_variation>14:
+                game = im
+                break
+            time.sleep(2)
+        require(game is not None,"No distinct ride frame after tapping story")
         # Hold the real graphical throttle, then move the steering control.
         touch(game, .93, .85, end=(.93, .85), ms=2200)
         marker("SAKURA_QA_THROTTLE")
@@ -128,8 +155,7 @@ def main(args):
         require(alive(), "Game stopped on lifecycle resume")
         adb("shell", "am", "force-stop", pkg)
         launch()
-        time.sleep(4)
-        screenshot("05-relaunch")
+        wait_menu("05-relaunch")
         require(alive(), "Game failed after process restart")
         records = logs()
         # GDScript errors are game errors even when process does not crash.
