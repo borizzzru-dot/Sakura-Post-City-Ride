@@ -3,6 +3,7 @@ extends SceneTree
 var tris: int = 0
 var meshes: int = 0
 var color_surfaces: int = 0
+var face_textures: int = 0
 var palette_materials := {}
 var surfaces: int = 0
 var player: AnimationPlayer
@@ -17,8 +18,11 @@ func traverse(n: Node) -> void:
 				surfaces += 1
 				var ma: Material = m.surface_get_material(i)
 				if ma is StandardMaterial3D:
-					assert(ma.vertex_color_use_as_albedo)
-					palette_materials[ma.resource_name] = true
+					if ma.vertex_color_use_as_albedo:
+						palette_materials[ma.resource_name] = true
+					else:
+						assert(ma.albedo_texture != null)
+						face_textures += 1
 				var a: Array = m.surface_get_arrays(i)
 				var colors: Variant = a[Mesh.ARRAY_COLOR]
 				if colors != null and colors.size() > 0: color_surfaces += 1
@@ -40,13 +44,16 @@ func _initialize() -> void:
 	await process_frame
 	traverse(n)
 	assert(meshes >= 11 and meshes <= 35 and tris >= 32000 and tris <= 75000)
-	assert(color_surfaces == surfaces and palette_materials.size() == 3)
+	assert(color_surfaces + face_textures == surfaces and face_textures == 1 and palette_materials.size() == 3)
 	assert(bounds.position.y < -0.8 and bounds.end.y > 0.75 and bounds.end.z > 0.60)
 	assert(player != null and player.has_animation("RideIdle"))
 	var clip: Animation = player.get_animation("RideIdle")
-	assert(clip.get_track_count() == 2 and clip.length > 3.0)
+	assert(clip.get_track_count() >= 4 and clip.length > 3.0)
 	var head := n.find_child("HeadPivot", true, false) as Node3D
 	assert(head != null)
+	assert(n.find_child("BlinkLeft", true, false) != null)
+	assert(n.find_child("BlinkRight", true, false) != null)
+	assert(n.find_child("SatchelPivot", true, false) != null)
 	player.play("RideIdle")
 	player.advance(0.0)
 	var pose_before := head.transform

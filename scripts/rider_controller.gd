@@ -26,6 +26,7 @@ var front_wheel: Node3D
 var rear_wheel: Node3D
 var kick_phase: float = 0.22
 var kick_blend: float = 0.0
+var satchel_pivot: Node3D
 var leg_nodes: Dictionary = {}
 const HIP_Y: float = -0.025
 const LEG_LENGTH: float = 0.43
@@ -77,6 +78,7 @@ func _load_visuals() -> void:
 		push_error("Missing original courier GLB: " + RIDER_PATH)
 	else:
 		rider_model.name = "SakuraRider"
+		satchel_pivot = rider_model.find_child("SatchelPivot", true, false) as Node3D
 		rider_model.position = Vector3(0.0, 0.86, -0.23)
 		visual.add_child(rider_model)
 		for side in ["Left", "Right"]:
@@ -184,6 +186,10 @@ func _update_visual(delta: float) -> void:
 	var kicking: bool = driving and not brake_input and throttle_input > 0.05
 	kick_blend = move_toward(kick_blend, 1.0 if kicking else 0.0, 5.5 * delta)
 	_pose_legs(kick_blend)
+	if satchel_pivot != null:
+		var follow: float = sin(kick_phase * TAU) * 0.085 * kick_blend
+		satchel_pivot.rotation.x = lerpf(satchel_pivot.rotation.x, follow, 1.0 - exp(-6.0 * delta))
+		satchel_pivot.rotation.z = lerpf(satchel_pivot.rotation.z, active_steer * -0.075, 1.0 - exp(-5.0 * delta))
 	if front_wheel != null:
 		front_wheel.rotation.x = wrapf(front_wheel.rotation.x + spin, -PI, PI)
 	if rear_wheel != null:

@@ -72,7 +72,9 @@ func _target_pitch() -> float:
 	return -0.26
 
 func _target_length() -> float:
-	if view_mode in ["portrait","proof_portrait"]:
+	if view_mode=="proof_portrait":
+		return 0.73
+	if view_mode=="portrait":
 		return 1.15
 	if view_mode == "proof_body":
 		return 2.55
@@ -110,7 +112,7 @@ func snap() -> void:
 	pivot.rotation.x = _target_pitch()
 	arm.spring_length = _target_length()
 	camera.h_offset = _horizontal_offset()
-	camera.fov = 44.0 if view_mode in ["portrait","proof_portrait"] else (48.0 if view_mode=="proof_body" else 62.0)
+	camera.fov = 38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode=="proof_body" else 62.0))
 
 func _physics_process(delta: float) -> void:
 	if subject == null:
@@ -121,5 +123,5 @@ func _physics_process(delta: float) -> void:
 	pivot.rotation.x = lerpf(pivot.rotation.x, _target_pitch(), weight)
 	arm.spring_length = lerpf(arm.spring_length, _target_length(), weight)
 	var offset: float = _horizontal_offset()
-	camera.fov = lerpf(camera.fov,44.0 if view_mode in ["portrait","proof_portrait"] else (48.0 if view_mode=="proof_body" else 62.0),weight)
+	camera.fov = lerpf(camera.fov,38.0 if view_mode=="proof_portrait" else (44.0 if view_mode=="portrait" else (48.0 if view_mode=="proof_body" else 62.0)),weight)
 	camera.h_offset = lerpf(camera.h_offset, offset, weight)

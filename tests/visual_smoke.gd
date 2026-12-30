@@ -53,6 +53,13 @@ func _run() -> void:
 	for i in range(32):
 		await physics_frame
 	await capture("sakura-motion-proof")
+	game.rig.set_view("front")
+	game.rig.snap()
+	for i in range(36):
+		await physics_frame
+		if game.rider.kick_phase>0.38 and game.rider.kick_phase<0.55:
+			break
+	await capture("sakura-kick-proof")
 	Input.action_release("ride_accel")
 	game.reset_position()
 	game.rig.set_view("front")

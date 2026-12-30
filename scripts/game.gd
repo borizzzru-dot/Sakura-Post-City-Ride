@@ -176,7 +176,7 @@ func _apply_quality() -> void:
 	var high: bool = ScoreStore.quality == "high"
 	# Keep sharp UI at full resolution; only 3D render scale is reduced on
 	# ordinary mobile hardware. No heavy GI/temporal effects.
-	get_viewport().scaling_3d_scale = 1.0 if high or not OS.has_feature("android") else 0.82
+	get_viewport().scaling_3d_scale = 1.0 if high or phase == "menu" or not OS.has_feature("android") else 0.82
 	get_viewport().msaa_3d = Viewport.MSAA_2X if high or not OS.has_feature("android") else Viewport.MSAA_DISABLED
 	sun.directional_shadow_max_distance = 72.0 if high else 55.0
 	sun.shadow_blur = 1.5 if high else 1.0
@@ -205,6 +205,7 @@ func return_menu() -> void:
 	if phase in ["playing","paused"] and play_kind == "free" and session.active and session.cursor > 0:
 		ScoreStore.record_shift(session.finish(),session.cursor,false)
 	phase = "menu"
+	_apply_quality()
 	portrait_fill.visible = true
 	portrait_rim.visible = true
 	hud.portrait_button.text = "Сакура • портрет"
@@ -237,6 +238,7 @@ func start_ride() -> void:
 		return
 	get_tree().paused = false
 	phase = "playing"
+	_apply_quality()
 	portrait_fill.visible = false
 	portrait_rim.visible = false
 	pending_finish = false

@@ -1,4 +1,4 @@
-"""Sakura Post reference-inspired original courier, age 24.
+"""Sakura Post reference-inspired original courier, age 25.
 Blender 4.3.2; run: blender -b --python build_rider.py -- /output/directory
 All mesh geometry and palette created here. User-provided visual reference is interpreted as custom geometry; no
 reference pixels, downloaded models, literal logos or weapons are embedded. Godot coordinates (x right, y up, z front) converted
@@ -25,15 +25,15 @@ def mat(name,h,rough=.7,metal=0):
     p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Base Color'].default_value=col(h);p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
     return m
 M={
- 'skin':mat('Warm porcelain skin','E9C9BF',.84),
- 'lip':mat('Peach lip','E08F84',.68),
- 'soft':mat('Warm facial details','C78379',.75),
+ 'skin':mat('Warm porcelain skin','E7B8AA',.88),
+ 'lip':mat('Peach lip','C76B70',.68),
+ 'soft':mat('Warm facial details','A5686B',.75),
  'lash':mat('Deep cocoa lashes','442532',.65),
- 'white':mat('Ivory sclera','FFF4EA',.37),
- 'iris':mat('Bright blue iris','389CDB',.37),
- 'irisrim':mat('Deep blue iris border','164D82',.38),
- 'irislight':mat('Cyan iris fibers','8ED9F3',.36),
- 'pupil':mat('Pupil','182F55',.38),
+ 'white':mat('Ivory sclera','F6E8E4',.58),
+ 'iris':mat('Bright blue iris','247DA6',.68),
+ 'irisrim':mat('Deep blue iris border','13384D',.66),
+ 'irislight':mat('Cyan iris fibers','3C9DBA',.68),
+ 'pupil':mat('Pupil','19364D',.68),
  'glint':mat('Eye highlights','FFFFFF',.32),
  'hair':mat('Red auburn hair','9E3940',.66),
  'hairlight':mat('Copper red hair highlights','B64D50',.64),
@@ -215,7 +215,7 @@ line('Buckle tongue',[(-.009,.153,.095),(.010,.153,.095)],.0016,'gold')
 loft('Jacket lower hem ivory piping',[(.069,.139,.094,-.003),(.073,.138,.094,0),(.077,.137,.093,.001)],'logo',n=42,steps=4)
 loft('High navy service collar',[(.459,.050,.042,.034),(.472,.05,.041,.035),(.488,.046,.038,.035)],'navy',n=36,steps=8)
 loft('Collar fine white piping',[(.484,.047,.039,.035),(.487,.047,.039,.035),(.490,.046,.038,.035)],'logo',n=32,steps=4)
-loft('Neck',[(.461,.034,.033,.034),(.491,.032,.033,.033),(.534,.038,.038,.034)],'skin',n=28,steps=8)
+loft('Neck',[(.461,.039,.034,.032),(.480,.034,.033,.033),(.499,.032,.032,.034),(.518,.035,.034,.036),(.542,.045,.040,.039)],'skin',n=40,steps=20)
 line('Jacket asymmetric ivory placket',[(.012,.08,.092),(.012,.132,.085),(.012,.179,.089),(.012,.26,.105),(.012,.36,.102),(.012,.448,.080),(-.028,.471,.072)],.0022,'logo')
 for y,z in [(.193,.09),(.247,.103),(.300,.112),(.351,.107),(.401,.092)]:
     ell('Gold service button',(-.008,y,z),(.0058,.0058,.003),'gold',seg=16,rings=9)
@@ -240,12 +240,12 @@ for zz in [-1,1]:
     shin=empty(prefix+'Shin',(hx,hy-.43,0))
     foot=empty(prefix+'Foot',(hx,hy-.86,0))
     bpy.context.view_layer.update()
-    tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.153,0)],[.076,.068,.057],'navy',thigh,sides=30,steps=18)
+    tube('Standing tailored shorts '+prefix,[(hx,hy+.035,0),(hx,hy-.062,0),(hx,hy-.115,0)],[.076,.067,.055],'navy',thigh,sides=30,steps=18)
     # One continuous rounded thigh and knee surface. No co-planar sphere/cap
     # intersection and no high-contrast ring around the flexing joint.
     # The rounded tip extends 4 cm past the hinge and stays inside the sock
     # through the full IK range. All geometry is tied to its original pivot.
-    points=[(hx,hy-.135,0),(hx,hy-.24,.001),(hx,hy-.34,.003),
+    points=[(hx,hy-.106,0),(hx,hy-.24,.001),(hx,hy-.34,.003),
             (hx,hy-.40,.002),(hx,hy-.43,0),(hx,hy-.455,0),(hx,hy-.473,0)]
     tube('Continuous anatomical thigh and knee '+prefix,points,
          [(.057,.060),(.055,.057),(.050,.051),(.049,.050),(.048,.048),(.035,.035),(.002,.002)],
@@ -309,6 +309,11 @@ line('Satchel seam',[(.105,-.024,-.009),(.111,-.039,-.007),(.16,-.042,-.003),(.2
 # Envelope logo, molded patch on back/top of satchel
 bevelbox('Postal enamel patch',(.161,.073,.001),(.04,.025,.004),'logo',bevel=.003)
 line('Envelope motif',[(.144,.081,.005),(.161,.069,.006),(.178,.081,.005)],.0013,'coral')
+# Flexible independent satchel body hinge; the shoulder strap remains fixed.
+bpy.context.view_layer.update()
+BAG_PIVOT=empty('SatchelPivot',(.162,.130,-.060));bpy.context.view_layer.update()
+for ob in [o for o in scene.objects if o.type=='MESH' and (o.name.lower().startswith(('postal satchel','satchel ','leather keeper','brass keeper','clasp opening','postal enamel patch','envelope motif')))]:
+    world=ob.matrix_world.copy();ob.parent=BAG_PIVOT;ob.matrix_world=world
 # Back postal patch reads from third-person view, away from strap.
 bevelbox('Back courier logo',(.068,.337,-.059),(.050,.031,.005),'teal',bevel=.005)
 line('Back courier envelope',[(.048,.343,-.063),(.068,.33,-.064),(.088,.343,-.063)],.002,'logo')
@@ -318,32 +323,68 @@ line('Postal gold braid left', [(-.10,.408,.061),(-.138,.356,.092),(-.10,.306,.1
 line('Postal gold braid second', [(-.103,.403,.064),(-.143,.355,.089),(-.11,.31,.102),(-.085,.327,.114)],.0016,'gold',steps=20)
 line('Patch envelope',[(-.088,.318,.119),(-.072,.307,.120),(-.055,.318,.119)],.0015,'gold')
 bevelbox('Postal badge bar',(.072,.318,.116),(.036,.009,.006),'gold',bevel=.0025)
+# Fine tailored folds and topstitching, kept subdued rather than hard carved ridges.
+for sx in [-1,1]:
+    for j in range(3):
+        yy=.091+j*.015
+        tube('Waist drape fold',[(sx*.108,yy,.051),(sx*.090,yy+.006,.064),(sx*.065,yy+.004,.082)],[(.0002,.0002),(.0018,.0009),(.0002,.0002)],'jacketshadow',sides=7,steps=10)
+    for j in range(2):
+        tube('Shoulder cloth drape',[(sx*.075,.409-j*.009,.061),(sx*.109,.394-j*.009,.067),(sx*.132,.379-j*.009,.060)],[(.0002,.0002),(.0015,.0007),(.0002,.0002)],'teallight',sides=7,steps=10)
 # Head surface: continuous carefully tapered jaw, brow and cranial contours.
-PROFILE=[(.518,.018,.020,.055),(.53,.035,.039,.053),(.549,.056,.061,.046),(.570,.070,.074,.04),(.593,.082,.082,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
+PROFILE=[(.513,.002,.003,.053),(.516,.011,.014,.053),(.522,.025,.026,.052),(.535,.040,.041,.050),(.549,.054,.055,.046),(.570,.069,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
 def bump(x,y):
-    return .018*exp(-(x/.0125)**2-((y-.615)/.0145)**2)+.009*exp(-(x/.013)**2-((y-.639)/.029)**2)+.0034*(exp(-((x-.043)/.021)**2)+exp(-((x+.043)/.021)**2))*exp(-((y-.602)/.020)**2)
+    return .009*exp(-(x/.011)**2-((y-.615)/.0155)**2)+.0042*exp(-(x/.011)**2-((y-.639)/.029)**2)+.0018*(exp(-((x-.043)/.021)**2)+exp(-((x+.043)/.021)**2))*exp(-((y-.602)/.020)**2)
 def face_z(x,y):
     w,d,cz=interpolate(PROFILE,y)
     return cz+d*sqrt(max(0.0,1-(x/max(w,.0003))**2))+bump(x,y)
 def sculp(x,y,t,z):
     return z+bump(x,y)*max(0,cos(t))**3
-# Fine enough mesh to capture nose and contour, point tint blush gradient.
-v=[];f=[];colors=[];n=88;steps=56
-skin=col('E9C9BF');bl=col('D8AAAA')
+# Painted complexion atlas: original tessellated face with UV-mapped,
+# deliberately muted porcelain color fields rather than uniform shiny plastic.
+# Front is texture center; seam sits entirely under the posterior hair.
+v=[];f=[];n=112;steps=76
 for j in range(steps+1):
     y=PROFILE[0][0]+(PROFILE[-1][0]-PROFILE[0][0])*j/steps
     w,d,cz=interpolate(PROFILE,y)
     for i in range(n):
-        t=2*pi*i/n;x=w*sin(t);z=sculp(x,y,t,cz+d*cos(t));v.append((x,y,z))
-        a=.25*(exp(-((x-.049)/.021)**2)+exp(-((x+.049)/.021)**2))*exp(-((y-.606)/.016)**2)*max(0,cos(t))**3
-        colors.append(tuple(skin[k]*(1-a)+bl[k]*a for k in range(3))+(1,))
+        t=-pi+2*pi*i/n;x=w*sin(t);v.append((x,y,sculp(x,y,t,cz+d*cos(t))))
 for j in range(steps):
     for i in range(n):a=j*n+i;bb=j*n+(i+1)%n;f.append((a,a+n,bb+n,bb))
 f += [tuple(reversed(range(n))),tuple(steps*n+i for i in range(n))]
-skinmat=M['skin']; tintmat=skinmat.copy();tintmat.name='Face complexion with painted cheek gradient'
-vc=tintmat.node_tree.nodes.new('ShaderNodeVertexColor');vc.layer_name='Tint'
-tintmat.node_tree.links.new(vc.outputs['Color'],tintmat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
-face=mesh('Sculpted continuous face and cranium',v,f,tintmat,P_HEAD,colors=colors)
+face_mat=bpy.data.materials.new('Hand-painted porcelain complexion');face_mat.use_nodes=True
+p=face_mat.node_tree.nodes.get('Principled BSDF');p.inputs['Roughness'].default_value=.92;p.inputs['Specular IOR Level'].default_value=.09
+tex=bpy.data.images.new('Sakura painted face atlas',width=512,height=512,alpha=False)
+tex.colorspace_settings.name='sRGB'
+base=(.925,.785,.747); blush=(.90,.58,.60); shadow=(.80,.64,.63); hi=(.98,.875,.80)
+def mixrgb(c,d,a):
+    a=max(0,min(1,a));return tuple(c[k]*(1-a)+d[k]*a for k in range(3))
+pixels=[]
+for j in range(512):
+    y=PROFILE[0][0]+(PROFILE[-1][0]-PROFILE[0][0])*j/511
+    w,depth,cz=interpolate(PROFILE,y)
+    for i in range(512):
+        t=(i/511-.5)*2*pi;x=w*sin(t);front=max(0,cos(t))
+        cr=mixrgb(base,shadow,.13*(1-front)+.055*exp(-((y-.536)/.018)**2))
+        cr=mixrgb(cr,blush,.26*exp(-((abs(x)-.047)/.024)**2-((y-.609)/.019)**2)*front)
+        cr=mixrgb(cr,shadow,.23*exp(-((abs(x)-.035)/.032)**2-((y-.665)/.011)**2)*front)
+        cr=mixrgb(cr,hi,.37*exp(-(x/.022)**2-((y-.632)/.042)**2)*front)
+        cr=mixrgb(cr,blush,.20*exp(-(x/.009)**2-((y-.613)/.010)**2)*front)
+        cr=mixrgb(cr,hi,.12*exp(-(x/.035)**2-((y-.557)/.012)**2)*front)
+        # very subtle fine-grain pigment, non-noisy at normal game size
+        grain=.002*sin(i*1.19+j*.77)*sin(i*.31-j*1.03)
+        pixels.extend(tuple(linear(max(0,min(1,c+grain))) for c in cr)+(1,))
+tex.pixels.foreach_set(pixels);tex.pack()
+node=face_mat.node_tree.nodes.new('ShaderNodeTexImage');node.image=tex
+face_mat.node_tree.links.new(node.outputs['Color'],p.inputs['Base Color'])
+face=mesh('Sculpted continuous face and cranium',v,f,face_mat,P_HEAD)
+uv=face.data.uv_layers.new(name='ComplexionUV')
+for poly in face.data.polygons:
+    ids=[face.data.loops[li].vertex_index for li in poly.loop_indices]
+    seam=(len(ids)==4 and any(k%n==0 for k in ids) and any(k%n==n-1 for k in ids))
+    for li,k in zip(poly.loop_indices,ids):
+        u=(k%n)/n
+        if seam and k%n==0:u=1.
+        uv.data[li].uv=(u,(k//n)/steps)
 # Ear forms and subtle interiors; mostly visible inside open helmet
 for sx in [-1,1]:
     ell('Ear',(sx*.084,.612,.03),(.013,.031,.016),'skin',P_HEAD,seg=18,rings=12)
@@ -351,14 +392,14 @@ for sx in [-1,1]:
     ell('Ear lobe',(sx*.086,.589,.037),(.009,.012,.012),'skin',P_HEAD,seg=14,rings=8)
     ell('Brass stud',(sx*.091,.588,.046),(.0045,.0045,.0035),'metal',P_HEAD,seg=10,rings=6)
 # Almond-shaped ocular surface conforms exactly to sculpted head.
-EYE_Y=.647; EYEX=.035; EW=.0275; EH=.014
+EYE_Y=.646; EYEX=.0345; EW=.0275; EH=.0125
 def eyesurf(sx,px,py):
     center=EYEX*sx; dx=(px-center)/EW;dy=(py-EYE_Y-.004*dx*sx)/EH
     # eyeball slight convex relief, mapped to surface; true curved polygon mesh.
-    return face_z(px,py)+.0026+.006*max(0,1-dx*dx-dy*dy)
+    return face_z(px,py)+.0024+.0037*max(0,1-dx*dx-dy*dy)
 def almond(sx,t,r=1):
     # pointed inner and outer corners, fuller upper lid and calm lower lid
-    dx=EW*cos(t)*r; dy=EH*sin(t)*(1.0 if sin(t)>0 else .78)*(.78+.22*abs(sin(t)))*r
+    dx=EW*cos(t)*r; dy=EH*sin(t)*(.90 if sin(t)>0 else .72)*(.78+.22*abs(sin(t)))*r
     x=sx*EYEX+dx;y=EYE_Y+dy+.004*(dx/EW)*sx
     return (x,y,eyesurf(sx,x,y))
 def patch(name,centre,boundary,zfn,ma,parent=P_HEAD,n=44,rings=6):
@@ -372,41 +413,59 @@ def patch(name,centre,boundary,zfn,ma,parent=P_HEAD,n=44,rings=6):
     for j in range(rings-1):
         for i in range(n):a=1+j*n+i;bb=1+j*n+(i+1)%n;f.append((a,a+n,bb+n,bb))
     return mesh(name,v,f,ma,parent)
-def ellipse_patch(name,cx,cy,rx,ry,zfn,ma,n=32,rings=4):
-    return patch(name,(cx,cy),lambda t:(cx+rx*cos(t),cy+ry*sin(t)),zfn,ma,n=n,rings=rings)
+def ellipse_patch(name,cx,cy,rx,ry,zfn,ma,n=32,rings=4,parent=P_HEAD):
+    def contour(t):
+        x=cx+rx*cos(t);y=cy+ry*sin(t)
+        if name.startswith('Iris') or name=='Deep pupil':
+            dx=max(-.999,min(.999,(x-(EYEX if cx>0 else -EYEX))/EW))
+            s=sqrt(1-dx*dx)
+            mid=EYE_Y+.004*dx*(1 if cx>0 else -1)
+            y=max(mid-EH*.72*s*(.78+.22*s)+.00065,min(mid+EH*.90*s*(.78+.22*s)-.0012,y))
+        return x,y
+    return patch(name,(cx,cy),contour,zfn,ma,parent=parent,n=n,rings=rings)
+EYE_PIVOTS=[]
 for sx in [-1,1]:
+    eye=empty('BlinkLeft' if sx>0 else 'BlinkRight',(0,0,0),P_HEAD)
+    eye.location=b((sx*EYEX,EYE_Y-.492,face_z(sx*EYEX,EYE_Y)-.033))
+    bpy.context.view_layer.update();EYE_PIVOTS.append(eye)
     # Sclera, almond face-mounted lens opening, not button spheres.
-    patch('Sculpted eye white',(sx*EYEX,EYE_Y),lambda t:almond(sx,t)[:2],lambda x,y:eyesurf(sx,x,y),'white',n=48,rings=6)
-    ix=sx*EYEX-.001*sx;iy=EYE_Y+.0008
-    ellipse_patch('Iris limbal ring',ix,iy,.0141,.013,lambda x,y:eyesurf(sx,x,y)+.0008,'irisrim')
-    ellipse_patch('Iris sea glass',ix,iy,.0127,.0118,lambda x,y:eyesurf(sx,x,y)+.00125,'iris')
+    patch('Sculpted eye white',(sx*EYEX,EYE_Y),lambda t:almond(sx,t)[:2],lambda x,y:eyesurf(sx,x,y),'white',parent=eye,n=52,rings=9)
+    ix=sx*EYEX-.001*sx;iy=EYE_Y+.0038
+    ellipse_patch('Iris limbal ring',ix,iy,.0146,.0154,lambda x,y:eyesurf(sx,x,y)+.0008,'irisrim',parent=eye)
+    ellipse_patch('Iris sea glass',ix,iy,.0134,.0145,lambda x,y:eyesurf(sx,x,y)+.00125,'iris',parent=eye)
     # Irises feature faint radial flecks, multi-layer pupil and painted depth
     V=[];F=[]
-    for n0 in range(72):
-        aa=2*pi*n0/72;rr=.0098+.0015*sin(n0*4.1);aa2=aa+.045
-        for rr0,tt in [(.007,aa),(rr,aa2),(rr,aa2+.035),(.007,aa+.023)]:
+    for n0 in range(64):
+        aa=2*pi*n0/64;rr=.0088+.00075*sin(n0*4.1);aa2=aa+.045
+        for rr0,tt in [(.008,aa),(rr*1.16,aa2),(rr*1.16,aa2+.015),(.008,aa+.01)]:
             xx=ix+rr0*cos(tt);yy=iy+rr0*.98*sin(tt);V.append((xx,yy,eyesurf(sx,xx,yy)+.0017))
         F.append(tuple(range(len(V)-4,len(V))))
-    mesh('Iris hand-crafted radial fibers',V,F,'irislight',P_HEAD)
-    ellipse_patch('Deep pupil',ix,iy+.0002,.0068,.0085,lambda x,y:eyesurf(sx,x,y)+.002,'pupil')
-    ellipse_patch('Upper catchlight',ix-.0043,iy+.0057,.0041,.0037,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',n=20,rings=2)
-    ellipse_patch('Lower catchlight',ix+.0050,iy-.0048,.0020,.0017,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',n=16,rings=2)
+    mesh('Iris hand-crafted radial fibers',V,F,'irislight',eye)
+    ellipse_patch('Deep pupil',ix,iy+.0002,.0072,.0095,lambda x,y:eyesurf(sx,x,y)+.002,'pupil',parent=eye)
+    ellipse_patch('Upper catchlight',ix-.0040,iy+.0032,.00265,.0023,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',parent=eye,n=20,rings=2)
+    ellipse_patch('Lower catchlight',ix+.0042,iy-.0048,.00125,.0010,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',n=16,rings=2)
     # Upper lash shaped from almond, tapered thick at outside corner.
     pts=[almond(sx,pi*i/14) for i in range(15)]
     pts=[(x,y+.0006,z+.0006) for x,y,z in pts]
     if sx<0:pts=list(reversed(pts))
-    tube('Upper eyelid lash',pts,[.002,.0030,.0026,.0009],'lash',P_HEAD,sides=9,steps=24,flat=.75)
+    # Painted tapered eyelid ribbon lies almost flush to face, avoiding toy-like rope lashes.
+    vv=[];ff=[]
+    for k,(x,y,z) in enumerate(pts):
+        press=.00035+.0021*sin(pi*k/14)**.72
+        vv.extend([(x,y-.0003,z+.00035),(x,y+press,face_z(x,y+press)+.0018)])
+    for k in range(14):ff.append((2*k,2*k+1,2*k+3,2*k+2))
+    mesh('Tapered painted upper eyelid',vv,ff,'lash',eye)
     pts=[almond(sx,pi+pi*i/14) for i in range(15)]
-    line('Lower lash subtle',[ (x,y-.0003,z+.0005) for x,y,z in pts],.00042,'soft',P_HEAD,steps=20)
-    for j in range(4):
-        x=sx*(EYEX+EW*(.82+j*.036));y=EYE_Y+.008-j*.002
-        start=(x,y,face_z(x,y)+.003);end=(x+sx*(.004+j*.001),y+.005+j*.001,face_z(x,y)+.0035)
-        tube('Tapered outer lash',[start,((start[0]+end[0])/2,(start[1]+end[1])/2+.001,start[2]+.0008),end],[.0014,.0009,.0001],'lash',P_HEAD,sides=6,steps=6)
+    line('Lower lash subtle',[ (x,y-.0003,z+.0005) for x,y,z in pts],.00042,'soft',eye,steps=20)
+    for j in range(3):
+        x=sx*(EYEX+EW*(.82+j*.047));y=EYE_Y+.005-j*.0011
+        start=(x,y,face_z(x,y)+.003);end=(x+sx*(.0028+j*.0006),y+.003+j*.0006,face_z(x,y)+.0035)
+        tube('Tapered outer lash',[start,((start[0]+end[0])/2,(start[1]+end[1])/2+.001,start[2]+.0008),end],[.00065,.00045,.00008],'lash',eye,sides=6,steps=6)
     # Broad sculpted eyebrow, tapered Korean-inspired anime silhouette
     xs=[sx*.012,sx*.025,sx*.042,sx*.061]
-    ys=[.678,.682,.682,.676]
+    ys=[.670,.675,.674,.670]
     pts=[(x,y,face_z(x,y)+.0028) for x,y in zip(xs,ys)]
-    tube('Shaped eyebrow',pts,[.0008,.0028,.0029,.0004],'hairdark',P_HEAD,sides=8,steps=16,flat=.5)
+    tube('Shaped eyebrow',pts,[.00055,.00165,.0019,.0003],'hairdark',P_HEAD,sides=8,steps=16,flat=.5)
 # Nose is part of face displacement, with tiny warm marks only for alar shading.
 for sx in [-1,1]:
     x=sx*.006;y=.608
@@ -414,11 +473,11 @@ for sx in [-1,1]:
 # Mouth curved relaxed smile; subtle peach lower lip with sculpted shape.
 mouth=[]
 for i in range(13):
-    x=-.018+.036*i/12;y=.577+.0028*(x/.018)**2+.0006*cos(x/.018*pi)
+    x=-.018+.036*i/12;y=.578+.0055*(x/.018)**2+.0003*cos(x/.018*pi)
     mouth.append((x,y,face_z(x,y)+.0012))
-tube('Gentle expression mouth',mouth,[.0002,.0010,.0011,.0002],'soft',P_HEAD,sides=8,steps=20,flat=.6)
+tube('Gentle expression mouth',mouth,[.0002,.0009,.0011,.0002],'soft',P_HEAD,sides=8,steps=20,flat=.6)
 lippts=[(x,y-.003,face_z(x,y-.003)+.0016) for x,y,z in mouth[2:-2]]
-tube('Soft lower lip',lippts,[.0003,.0020,.002,.0002],'lip',P_HEAD,sides=8,steps=16,flat=.52)
+tube('Soft lower lip',lippts,[.0003,.0011,.0012,.0002],'lip',P_HEAD,sides=8,steps=16,flat=.52)
 # Sculpted red layered anime hair and original deep blue service cap.
 # Hair cap is a shallow closed dome; side locks frame the face and stay under brim.
 def dome(name,ma,rx,ry,rz,cy,cz,lowerfn,parent=P_HEAD,n=50,steps=20,exponent=1.0):
@@ -438,14 +497,14 @@ dome('Sculpted red hair crown','hair',.094,.132,.095,.652,.027,hairline,n=60,ste
 # Thick flattened locks have curved centerlines, oblong sections and pointed tips.
 # Their silhouette follows the user reference: lengthy bangs and loose wisps.
 for sx in [-1,1]:
-    for j in range(3):
+    for j in range(2):
         pts=[(sx*(.042+.014*j),.738,.072),(sx*(.069+.007*j),.716,.091),(sx*(.079+.005*j),.675-.009*j,.085-.013*j),(sx*(.080+.005*j),.628-.014*j,.069-.015*j),(sx*(.067+.006*j),.579-.018*j,.084-.014*j)]
-        tube('Face-framing long red lock',pts,[(.004,.002),(.016,.006),(.013,.0055),(.009,.004),(.00045,.0004)],'hairlight' if j==0 else 'hair',P_HEAD,sides=15,steps=30)
+        tube('Face-framing long red lock',pts,[(.004,.002),(.016,.006),(.013,.0055),(.009,.004),(.00045,.0004)],'hairlight' if j==0 else 'hair',P_HEAD,sides=22,steps=36)
     # outward tufts are intentional stylized swept points at temple
     pts=[(sx*.064,.709,.095),(sx*.086,.682,.079),(sx*.096,.666,.061),(sx*.109,.679,.048)]
     tube('Wind swept temple wisp',pts,[(.004,.002),(.013,.006),(.009,.005),(.0004,.0004)],'hairlight',P_HEAD,sides=12,steps=18)
     pts=[(sx*.055,.710,.100),(sx*.072,.686,.107),(sx*.079,.64,.082),(sx*.076,.602,.073),(sx*.06,.567,.085)]
-    tube('Long pointed fringe at cheek',pts,[(.004,.002),(.012,.005),(.009,.004),(.006,.003),(.0005,.0006)],'hairdark',P_HEAD,sides=13,steps=28)
+    # Existing broad side-framing locks carry this silhouette without a third overlapping strip.
 fringes=[
 [(-.066,.749,.072),(-.055,.724,.107),(-.036,.702,.128),(-.044,.679,.125),(-.066,.657,.101)],
 [(-.039,.757,.073),(-.028,.726,.111),(-.012,.705,.131),(-.021,.680,.127),(-.039,.664,.108)],
@@ -454,7 +513,19 @@ fringes=[
 [(.037,.751,.069),(.057,.727,.097),(.071,.705,.107),(.074,.679,.100),(.064,.659,.103)]
 ]
 for j,pts in enumerate(fringes):
-    tube('Tapered asymmetric red bang '+str(j),pts,[(.003,.002),(.020,.008),(.019,.007),(.011,.005),(.0003,.00035)],'hairlight' if j in (0,3) else 'hair',P_HEAD,sides=17,steps=31)
+    # Central fringe opens eyebrows; long temple locks keep the elegant silhouette.
+    if j in (1,2,3):
+        pts=pts.copy()
+        pts[-1]=(pts[-1][0]+(.003 if j==2 else -.001),pts[-1][1]+.018,pts[-1][2])
+        pts[-2]=(pts[-2][0],pts[-2][1]+.007,pts[-2][2])
+    tube('Tapered asymmetric red bang '+str(j),pts,[(.003,.002),(.020,.008),(.019,.007),(.011,.005),(.0003,.00035)],'hairlight' if j in (0,3) else 'hair',P_HEAD,sides=24,steps=39)
+# A side swept asymmetry: a longer lifted fringe on one temple. Very fine
+# flyaways follow broad sculpted locks instead of spaghetti-like detached tubes.
+for pts in [
+    [(-.067,.719,.092),(-.095,.693,.076),(-.115,.668,.046),(-.105,.636,.035),(-.092,.621,.055)],
+    [(.057,.724,.102),(.090,.697,.083),(.108,.668,.065),(.104,.630,.081),(.092,.596,.095)],
+    [(.072,.700,.091),(.105,.682,.069),(.125,.672,.043),(.118,.659,.039)] ]:
+    tube('Windswept tapered side lock',pts,[(.002,.002),(.013,.006),(.009,.005),(.004,.002),(.0003,.0003)] if len(pts)==5 else [(.002,.002),(.008,.004),(.005,.003),(.0002,.0003)],'hair',P_HEAD,sides=14,steps=24)
 # Feathered nape under high tied ponytail, visible from third-person camera.
 for sx in [-1,1]:
     for j in range(3):
@@ -473,14 +544,14 @@ for j in range(9):
     a=2*pi*j/9;x=.019*cos(a);z=-.075+.017*sin(a)
     phase=sin(a);tailshift=.012*cos(a)
     pts=[(x,.707,z),(x*.7+tailshift,.735,-.117+.012*phase),(x*.9+tailshift,.669,-.163+.018*phase),(x*.8+tailshift,.595,-.182+.018*phase),(x*.7+tailshift,.537+.011*cos(a),-.166+.013*phase),(x*.65+tailshift-.011,.505+.02*sin(a*2),-.124)]
-    tube('Sculpted ponytail strand '+str(j),pts,[(.007,.007),(.020,.013),(.021,.017),(.019,.015),(.012,.010),(.0006,.0006)],'hairlight' if j in [0,2,5] else 'hair',P_HAIR,sides=16,steps=30)
+    tube('Sculpted ponytail strand '+str(j),pts,[(.007,.007),(.020,.013),(.021,.017),(.019,.015),(.012,.010),(.0006,.0006)],'hairlight' if j in [0,2,5] else 'hair',P_HAIR,sides=23,steps=37)
 for sx in [-1,1]:
     pts=[(sx*.022,.716,-.086),(sx*.049,.696,-.124),(sx*.053,.628,-.159),(sx*.069,.585,-.169),(sx*.049,.539,-.127)]
-    tube('Ponytail outward sweep',pts,[(.006,.004),(.014,.009),(.013,.008),(.008,.006),(.0005,.0005)],'hairlight',P_HAIR,sides=14,steps=25)
+    tube('Ponytail outward sweep',pts,[(.006,.004),(.014,.009),(.013,.008),(.008,.006),(.0005,.0005)],'hairlight',P_HAIR,sides=20,steps=31)
 # Peaked cap. The crown is asymmetric and broad as in the reference, navy
 # band, black curved visor and gold piping. No military badge or name/logo.
 def cap_crown():
-    keys=[(.711,.092,.088,.023),(.724,.095,.092,.021),(.741,.105,.103,.020),(.761,.108,.106,.017),(.781,.096,.095,.010),(.792,.070,.065,.006),(.798,.023,.027,.003)]
+    keys=[(.711,.092,.088,.023),(.724,.095,.092,.021),(.741,.107,.103,.020),(.755,.109,.105,.017),(.774,.098,.093,.011),(.786,.071,.067,.006),(.791,.019,.027,.003)]
     v=[];f=[];n=64;steps=24
     for j in range(steps+1):
         y=keys[0][0]+(keys[-1][0]-keys[0][0])*j/steps;w,d,cz=interpolate(keys,y)
@@ -535,6 +606,11 @@ line('Cap stylized envelope',[(-.008,.768,.131),(0,.761,.132),(.008,.768,.131)],
 for j in range(5):
     t=2*pi*j/5;ell('Sakura petal crest',(.010*cos(t),.778+.004*sin(t),.126),(.0033,.004,.0018),'gold',P_HEAD,seg=12,rings=7)
 # Ear earrings and original high collar already sculpted; no helmet straps.
+# A taller service cap opens the brow/face silhouette. Move all cap details with it.
+bpy.context.view_layer.update()
+for ob in [o for o in scene.objects if o.type=='MESH' and o.parent==P_HEAD and
+           (any(k in o.name.lower() for k in ('cap ','visor','sakura petal crest')) or 'band' in o.name.lower())]:
+    ob.location.z+=.010
 # The standing rider no longer needs the previous seated lower-body deformation.
 # A fuller high ponytail silhouette is readable at chase-camera distance,
 # while the original hinge and sway animation remain unchanged.
@@ -596,7 +672,7 @@ for o in [o for o in scene.objects if o.type=='MESH']:
     if 'postal_blue_twill' in name: ratio=min(.68,3400/max(1,count))
     elif 'sakura_rider_deep_navy' in name: ratio=min(.62,2600/max(1,count))
     elif 'pleated skirt' in name or 'pleated_skirt' in name:ratio=.63
-    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.47
+    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.84
     elif 'gold_braid' in name: ratio=.52
     elif 'white_knee_socks' in name:ratio=.62
     elif 'loafers' in name:ratio=.75
@@ -618,7 +694,7 @@ for o in [o for o in scene.objects if o.type=='MESH']:
 # Preserves distinct navy fabric, gold piping, red locks and hand-painted eyes.
 def batch_material(name,rough,metal=0):
     m=bpy.data.materials.new(name);m.diffuse_color=(1,1,1,1);m.use_nodes=True
-    p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal
+    p=m.node_tree.nodes.get('Principled BSDF');p.inputs['Roughness'].default_value=rough;p.inputs['Metallic'].default_value=metal;p.inputs['Specular IOR Level'].default_value=.17 if rough>.7 else .34
     v=m.node_tree.nodes.new('ShaderNodeVertexColor');v.layer_name='Palette'
     m.node_tree.links.new(v.outputs['Color'],p.inputs['Base Color']);return m
 batch_mats={
@@ -631,13 +707,35 @@ metal_mats={M[x].name for x in ('gold','metal')}
 def class_for(m):return 'metal' if m.name in metal_mats else 'smooth' if m.name in smooth_mats else 'matte'
 batch_groups=defaultdict(list)
 for o in [o for o in scene.objects if o.type=='MESH']:
-    d=o.data; original=list(d.materials); group=class_for(original[0]);assert all(class_for(m)==group for m in original)
+    d=o.data; original=list(d.materials)
+    if original[0]==face_mat: continue
+    group=class_for(original[0]);assert all(class_for(m)==group for m in original)
     src=d.color_attributes.get('Tint');tint=[tuple(c.color) for c in src.data] if src and src.domain=='POINT' else None
     a=d.color_attributes.new(name='Palette',type='FLOAT_COLOR',domain='CORNER')
     for p in d.polygons:
         matcol=tuple(original[p.material_index].diffuse_color)
         for li in p.loop_indices:
-            a.data[li].color=tint[d.loops[li].vertex_index] if tint else matcol
+            vi=d.loops[li].vertex_index
+            c=tint[vi] if tint else matcol
+            q=o.matrix_world@d.vertices[vi].co;x,y,z=q.x,q.z,-q.y
+            mn=original[p.material_index].name
+            # Painted shape-dependent palette accents read clearly on mobile
+            # with no added texture lookups for all non-face meshes.
+            factor=1.0
+            if 'hair' in mn.lower():
+                # Broad copper sheen and layered directional strand detail.
+                factor=.73+.44*exp(-((y-.701)/.057)**2)+.075*sin(x*216+z*86+y*32)
+            elif 'iris' in mn.lower():
+                factor=.30+.90*max(0,min(1,(.658-y)/.019))+.04*sin(105*x+65*y)
+            elif 'sclera' in mn.lower():
+                factor=.91+.09*max(0,min(1,(.660-y)/.025))
+            elif 'twill' in mn.lower() or 'skirt' in mn.lower():
+                factor=.88+.16*exp(-((y-.31)/.25)**2)+.025*sin(x*95+y*32)
+            elif 'leather' in mn.lower():
+                factor=.9+.13*exp(-((y-.12)/.10)**2)+.018*sin(x*109+y*87)
+            elif 'skin' in mn.lower():
+                factor=.93+.07*exp(-((z-.04)/.1)**2)
+            a.data[li].color=tuple(max(0,min(1,c[k]*factor)) for k in range(3))+(1,)
     if src:d.color_attributes.remove(src)
     d.color_attributes.active_color=a
     d.materials.clear();d.materials.append(batch_mats[group])
@@ -653,9 +751,13 @@ for (pn,group),items in batch_groups.items():
 # Hands stay in fixed ride grip; gameplay owns whole-rider/scooter lean.
 scene.render.fps=30;scene.frame_start=1;scene.frame_end=91
 for frame,head_y,head_x,hair in [(1,0,0,0),(23,-1.5,1.0,2.7),(46,0,0,0),(69,1.5,-1.0,-2.7),(91,0,0,0)]:
-    P_HEAD.rotation_euler=(math.radians(head_x),0,math.radians(head_y));P_HEAD.keyframe_insert('rotation_euler',frame=frame,group='RideIdle')
+    P_HEAD.rotation_euler=(math.radians(head_x),math.radians(1.6*sin((frame-1)/90*2*pi)),math.radians(head_y));P_HEAD.keyframe_insert('rotation_euler',frame=frame,group='RideIdle')
     P_HAIR.rotation_euler=(math.radians(hair*.6),math.radians(hair*.3),math.radians(hair));P_HAIR.keyframe_insert('rotation_euler',frame=frame,group='RideIdle')
-for o in [P_HEAD,P_HAIR]:
+# Natural quick blink, staggered from the head glance; local Blender Z maps to eye height.
+for eye in EYE_PIVOTS:
+    for f,sy in [(1,1),(39,1),(43,.035),(47,1),(79,1),(82,.045),(86,1),(91,1)]:
+        eye.scale=(1,1,sy);eye.keyframe_insert('scale',frame=f,group='RideIdle')
+for o in [P_HEAD,P_HAIR]+EYE_PIVOTS:
     if o.animation_data and o.animation_data.action:
         data=o.animation_data;action=data.action;action.name='RideIdle_'+o.name
         data.action=None;track=data.nla_tracks.new();track.name='RideIdle';track.strips.new('RideIdle',1,action)
@@ -666,7 +768,7 @@ for o in scene.objects:o.select_set(o.type in ['EMPTY','MESH'])
 bpy.context.view_layer.objects.active=ROOT
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'sakura_rider.glb'),export_format='GLB',use_selection=True,export_yup=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_frame_range=True,export_apply=False)
 # Report actual triangle/surface counts from generated mesh.
-stats={'meshes':0,'vertices':0,'triangles':0,'material_slots':0,'materials':[],'axis':'Godot +Y up, +Z forward','hip_origin':[0,0,0],'age':24}
+stats={'meshes':0,'vertices':0,'triangles':0,'material_slots':0,'materials':[],'axis':'Godot +Y up, +Z forward','hip_origin':[0,0,0],'age':25}
 for o in scene.objects:
     if o.type=='MESH':
         o.data.calc_loop_triangles();stats['meshes']+=1;stats['vertices']+=len(o.data.vertices);stats['triangles']+=len(o.data.loop_triangles);stats['material_slots']+=len(o.data.materials)
@@ -680,15 +782,15 @@ def camera(name,p,target,ortho):
 def area(name,pos,target,power,color,size):
     d=bpy.data.lights.new(name,'AREA');d.energy=power;d.color=color;d.shape='DISK';d.size=size;o=bpy.data.objects.new(name,d);scene.collection.objects.link(o);o.location=b(pos);o.rotation_euler=(Vector(b(target))-o.location).to_track_quat('-Z','Y').to_euler();return o
 scene.world.color=(.13,.15,.18);scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs['Color'].default_value=(.32,.43,.48,1);scene.world.node_tree.nodes['Background'].inputs['Strength'].default_value=.55
-area('Warm key',(-1.6,2.3,2.7),(0,.3,0),155,(1,.86,.79),2.0)
-area('Cool fill',(1.8,1.0,2.0),(0,.3,0),95,(.78,.91,1),2.5)
-area('Coral rim',(0,1.8,-1.4),(0,.3,0),145,(1,.65,.55),1.5)
+area('Warm key',(-1.6,2.3,2.7),(0,.3,0),110,(1,.92,.86),2.6)
+area('Cool fill',(1.8,1.0,2.0),(0,.3,0),78,(.89,.96,1),3.0)
+area('Coral rim',(0,1.8,-1.4),(0,.3,0),90,(1,.77,.72),2.2)
 # Save editable .blend source after studio setup but export contains only game asset.
-scene.render.engine='CYCLES';scene.cycles.samples=20;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=36;scene.cycles.use_denoising=True
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.image_settings.file_format='PNG';scene.render.resolution_percentage=100
-scene.render.resolution_x=800;scene.render.resolution_y=800
-scene.camera=camera('Portrait front',(.12,.68,2.5),(0,.665,.055),.41)
+scene.render.resolution_x=1024;scene.render.resolution_y=1024
+scene.camera=camera('Portrait front',(.12,.68,2.5),(0,.662,.055),.34)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'sakura_rider.blend'), compress=True)
 scene.render.filepath=os.path.join(OUT,'rider_portrait.png');bpy.ops.render.render(write_still=True)
 scene.camera=camera('Three-quarter body', (2.3,.63,3.3),(0,-.04,.09),1.90)
