@@ -26,14 +26,14 @@ def mat(name,h,rough=.7,metal=0):
     return m
 M={
  'skin':mat('Warm porcelain skin','E9C9BF',.84),
- 'lip':mat('Peach lip','E08F84',.68),
- 'soft':mat('Warm facial details','C78379',.75),
+ 'lip':mat('Peach lip','C76B70',.68),
+ 'soft':mat('Warm facial details','A5686B',.75),
  'lash':mat('Deep cocoa lashes','442532',.65),
  'white':mat('Ivory sclera','F6E8E4',.58),
- 'iris':mat('Bright blue iris','389CDB',.37),
- 'irisrim':mat('Deep blue iris border','164D82',.38),
- 'irislight':mat('Cyan iris fibers','8ED9F3',.36),
- 'pupil':mat('Pupil','182F55',.38),
+ 'iris':mat('Bright blue iris','247DA6',.68),
+ 'irisrim':mat('Deep blue iris border','13384D',.66),
+ 'irislight':mat('Cyan iris fibers','3C9DBA',.68),
+ 'pupil':mat('Pupil','19364D',.68),
  'glint':mat('Eye highlights','FFFFFF',.32),
  'hair':mat('Red auburn hair','9E3940',.66),
  'hairlight':mat('Copper red hair highlights','B64D50',.64),
@@ -331,7 +331,7 @@ for sx in [-1,1]:
     for j in range(2):
         tube('Shoulder cloth drape',[(sx*.075,.409-j*.009,.061),(sx*.109,.394-j*.009,.067),(sx*.132,.379-j*.009,.060)],[(.0002,.0002),(.0015,.0007),(.0002,.0002)],'teallight',sides=7,steps=10)
 # Head surface: continuous carefully tapered jaw, brow and cranial contours.
-PROFILE=[(.518,.012,.018,.055),(.530,.027,.034,.053),(.549,.048,.054,.046),(.570,.066,.071,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
+PROFILE=[(.521,.022,.024,.051),(.532,.037,.036,.050),(.549,.054,.055,.046),(.570,.069,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
 def bump(x,y):
     return .009*exp(-(x/.011)**2-((y-.615)/.0155)**2)+.0042*exp(-(x/.011)**2-((y-.639)/.029)**2)+.0018*(exp(-((x-.043)/.021)**2)+exp(-((x+.043)/.021)**2))*exp(-((y-.602)/.020)**2)
 def face_z(x,y):
@@ -355,7 +355,7 @@ face_mat=bpy.data.materials.new('Hand-painted porcelain complexion');face_mat.us
 p=face_mat.node_tree.nodes.get('Principled BSDF');p.inputs['Roughness'].default_value=.92;p.inputs['Specular IOR Level'].default_value=.09
 tex=bpy.data.images.new('Sakura painted face atlas',width=512,height=512,alpha=False)
 tex.colorspace_settings.name='sRGB'
-base=(.943,.827,.789); blush=(.931,.650,.665); shadow=(.75,.56,.58); hi=(.99,.916,.856)
+base=(.935,.760,.700); blush=(.905,.465,.505); shadow=(.72,.50,.52); hi=(.99,.87,.78)
 def mixrgb(c,d,a):
     a=max(0,min(1,a));return tuple(c[k]*(1-a)+d[k]*a for k in range(3))
 pixels=[]
@@ -365,14 +365,14 @@ for j in range(512):
     for i in range(512):
         t=(i/511-.5)*2*pi;x=w*sin(t);front=max(0,cos(t))
         cr=mixrgb(base,shadow,.13*(1-front)+.14*exp(-((y-.536)/.017)**2))
-        cr=mixrgb(cr,blush,.30*exp(-((abs(x)-.047)/.024)**2-((y-.609)/.019)**2)*front)
-        cr=mixrgb(cr,shadow,.135*exp(-((abs(x)-.035)/.032)**2-((y-.665)/.011)**2)*front)
+        cr=mixrgb(cr,blush,.40*exp(-((abs(x)-.047)/.024)**2-((y-.609)/.019)**2)*front)
+        cr=mixrgb(cr,shadow,.23*exp(-((abs(x)-.035)/.032)**2-((y-.665)/.011)**2)*front)
         cr=mixrgb(cr,hi,.37*exp(-(x/.022)**2-((y-.632)/.042)**2)*front)
         cr=mixrgb(cr,blush,.20*exp(-(x/.009)**2-((y-.613)/.010)**2)*front)
         cr=mixrgb(cr,hi,.12*exp(-(x/.035)**2-((y-.557)/.012)**2)*front)
         # very subtle fine-grain pigment, non-noisy at normal game size
         grain=.002*sin(i*1.19+j*.77)*sin(i*.31-j*1.03)
-        pixels.extend(tuple(max(0,min(1,c+grain)) for c in cr)+(1,))
+        pixels.extend(tuple(linear(max(0,min(1,c+grain))) for c in cr)+(1,))
 tex.pixels.foreach_set(pixels);tex.pack()
 node=face_mat.node_tree.nodes.new('ShaderNodeTexImage');node.image=tex
 face_mat.node_tree.links.new(node.outputs['Color'],p.inputs['Base Color'])
@@ -392,14 +392,14 @@ for sx in [-1,1]:
     ell('Ear lobe',(sx*.086,.589,.037),(.009,.012,.012),'skin',P_HEAD,seg=14,rings=8)
     ell('Brass stud',(sx*.091,.588,.046),(.0045,.0045,.0035),'metal',P_HEAD,seg=10,rings=6)
 # Almond-shaped ocular surface conforms exactly to sculpted head.
-EYE_Y=.646; EYEX=.0355; EW=.0305; EH=.0175
+EYE_Y=.646; EYEX=.0345; EW=.0275; EH=.0125
 def eyesurf(sx,px,py):
     center=EYEX*sx; dx=(px-center)/EW;dy=(py-EYE_Y-.004*dx*sx)/EH
     # eyeball slight convex relief, mapped to surface; true curved polygon mesh.
     return face_z(px,py)+.0024+.0037*max(0,1-dx*dx-dy*dy)
 def almond(sx,t,r=1):
     # pointed inner and outer corners, fuller upper lid and calm lower lid
-    dx=EW*cos(t)*r; dy=EH*sin(t)*(1.0 if sin(t)>0 else .78)*(.78+.22*abs(sin(t)))*r
+    dx=EW*cos(t)*r; dy=EH*sin(t)*(.90 if sin(t)>0 else .72)*(.78+.22*abs(sin(t)))*r
     x=sx*EYEX+dx;y=EYE_Y+dy+.004*(dx/EW)*sx
     return (x,y,eyesurf(sx,x,y))
 def patch(name,centre,boundary,zfn,ma,parent=P_HEAD,n=44,rings=6):
@@ -420,7 +420,7 @@ def ellipse_patch(name,cx,cy,rx,ry,zfn,ma,n=32,rings=4,parent=P_HEAD):
             dx=max(-.999,min(.999,(x-(EYEX if cx>0 else -EYEX))/EW))
             s=sqrt(1-dx*dx)
             mid=EYE_Y+.004*dx*(1 if cx>0 else -1)
-            y=max(mid-EH*.78*s*(.78+.22*s)+.0006,min(mid+EH*s*(.78+.22*s)-.0025,y))
+            y=max(mid-EH*.72*s*(.78+.22*s)+.00065,min(mid+EH*.90*s*(.78+.22*s)-.0012,y))
         return x,y
     return patch(name,(cx,cy),contour,zfn,ma,parent=parent,n=n,rings=rings)
 EYE_PIVOTS=[]
@@ -430,36 +430,42 @@ for sx in [-1,1]:
     bpy.context.view_layer.update();EYE_PIVOTS.append(eye)
     # Sclera, almond face-mounted lens opening, not button spheres.
     patch('Sculpted eye white',(sx*EYEX,EYE_Y),lambda t:almond(sx,t)[:2],lambda x,y:eyesurf(sx,x,y),'white',parent=eye,n=52,rings=9)
-    ix=sx*EYEX-.001*sx;iy=EYE_Y+.0008
-    ellipse_patch('Iris limbal ring',ix,iy,.0167,.0161,lambda x,y:eyesurf(sx,x,y)+.0008,'irisrim',parent=eye)
-    ellipse_patch('Iris sea glass',ix,iy,.0155,.0148,lambda x,y:eyesurf(sx,x,y)+.00125,'iris',parent=eye)
+    ix=sx*EYEX-.001*sx;iy=EYE_Y+.0038
+    ellipse_patch('Iris limbal ring',ix,iy,.0146,.0154,lambda x,y:eyesurf(sx,x,y)+.0008,'irisrim',parent=eye)
+    ellipse_patch('Iris sea glass',ix,iy,.0134,.0145,lambda x,y:eyesurf(sx,x,y)+.00125,'iris',parent=eye)
     # Irises feature faint radial flecks, multi-layer pupil and painted depth
     V=[];F=[]
-    for n0 in range(72):
-        aa=2*pi*n0/72;rr=.0098+.0015*sin(n0*4.1);aa2=aa+.045
-        for rr0,tt in [(.008,aa),(rr*1.26,aa2),(rr*1.26,aa2+.035),(.008,aa+.023)]:
+    for n0 in range(64):
+        aa=2*pi*n0/64;rr=.0088+.00075*sin(n0*4.1);aa2=aa+.045
+        for rr0,tt in [(.008,aa),(rr*1.16,aa2),(rr*1.16,aa2+.015),(.008,aa+.01)]:
             xx=ix+rr0*cos(tt);yy=iy+rr0*.98*sin(tt);V.append((xx,yy,eyesurf(sx,xx,yy)+.0017))
         F.append(tuple(range(len(V)-4,len(V))))
     mesh('Iris hand-crafted radial fibers',V,F,'irislight',eye)
     ellipse_patch('Deep pupil',ix,iy+.0002,.0072,.0095,lambda x,y:eyesurf(sx,x,y)+.002,'pupil',parent=eye)
-    ellipse_patch('Upper catchlight',ix-.0043,iy+.0057,.0041,.0037,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',parent=eye,n=20,rings=2)
-    ellipse_patch('Lower catchlight',ix+.0050,iy-.0048,.0020,.0017,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',n=16,rings=2)
+    ellipse_patch('Upper catchlight',ix-.0040,iy+.0032,.00265,.0023,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',parent=eye,n=20,rings=2)
+    ellipse_patch('Lower catchlight',ix+.0042,iy-.0048,.00125,.0010,lambda x,y:eyesurf(sx,x,y)+.0028,'glint',n=16,rings=2)
     # Upper lash shaped from almond, tapered thick at outside corner.
     pts=[almond(sx,pi*i/14) for i in range(15)]
     pts=[(x,y+.0006,z+.0006) for x,y,z in pts]
     if sx<0:pts=list(reversed(pts))
-    tube('Upper eyelid lash',pts,[.002,.0030,.0026,.0009],'lash',eye,sides=9,steps=24,flat=.75)
+    # Painted tapered eyelid ribbon lies almost flush to face, avoiding toy-like rope lashes.
+    vv=[];ff=[]
+    for k,(x,y,z) in enumerate(pts):
+        press=.00035+.0021*sin(pi*k/14)**.72
+        vv.extend([(x,y-.0003,z+.00035),(x,y+press,face_z(x,y+press)+.0018)])
+    for k in range(14):ff.append((2*k,2*k+1,2*k+3,2*k+2))
+    mesh('Tapered painted upper eyelid',vv,ff,'lash',eye)
     pts=[almond(sx,pi+pi*i/14) for i in range(15)]
     line('Lower lash subtle',[ (x,y-.0003,z+.0005) for x,y,z in pts],.00042,'soft',eye,steps=20)
-    for j in range(4):
-        x=sx*(EYEX+EW*(.82+j*.036));y=EYE_Y+.008-j*.002
-        start=(x,y,face_z(x,y)+.003);end=(x+sx*(.004+j*.001),y+.005+j*.001,face_z(x,y)+.0035)
-        tube('Tapered outer lash',[start,((start[0]+end[0])/2,(start[1]+end[1])/2+.001,start[2]+.0008),end],[.0014,.0009,.0001],'lash',eye,sides=6,steps=6)
+    for j in range(3):
+        x=sx*(EYEX+EW*(.82+j*.047));y=EYE_Y+.005-j*.0011
+        start=(x,y,face_z(x,y)+.003);end=(x+sx*(.0028+j*.0006),y+.003+j*.0006,face_z(x,y)+.0035)
+        tube('Tapered outer lash',[start,((start[0]+end[0])/2,(start[1]+end[1])/2+.001,start[2]+.0008),end],[.00065,.00045,.00008],'lash',eye,sides=6,steps=6)
     # Broad sculpted eyebrow, tapered Korean-inspired anime silhouette
     xs=[sx*.012,sx*.025,sx*.042,sx*.061]
-    ys=[.678,.682,.682,.676]
+    ys=[.670,.675,.674,.670]
     pts=[(x,y,face_z(x,y)+.0028) for x,y in zip(xs,ys)]
-    tube('Shaped eyebrow',pts,[.0008,.0028,.0029,.0004],'hairdark',P_HEAD,sides=8,steps=16,flat=.5)
+    tube('Shaped eyebrow',pts,[.00055,.00165,.0019,.0003],'hairdark',P_HEAD,sides=8,steps=16,flat=.5)
 # Nose is part of face displacement, with tiny warm marks only for alar shading.
 for sx in [-1,1]:
     x=sx*.006;y=.608
@@ -467,9 +473,9 @@ for sx in [-1,1]:
 # Mouth curved relaxed smile; subtle peach lower lip with sculpted shape.
 mouth=[]
 for i in range(13):
-    x=-.018+.036*i/12;y=.577+.0040*(x/.018)**2+.0006*cos(x/.018*pi)
+    x=-.018+.036*i/12;y=.578+.0055*(x/.018)**2+.0003*cos(x/.018*pi)
     mouth.append((x,y,face_z(x,y)+.0012))
-tube('Gentle expression mouth',mouth,[.0002,.00075,.00085,.0002],'soft',P_HEAD,sides=8,steps=20,flat=.6)
+tube('Gentle expression mouth',mouth,[.0002,.0009,.0011,.0002],'soft',P_HEAD,sides=8,steps=20,flat=.6)
 lippts=[(x,y-.003,face_z(x,y-.003)+.0016) for x,y,z in mouth[2:-2]]
 tube('Soft lower lip',lippts,[.0003,.0011,.0012,.0002],'lip',P_HEAD,sides=8,steps=16,flat=.52)
 # Sculpted red layered anime hair and original deep blue service cap.
@@ -493,7 +499,7 @@ dome('Sculpted red hair crown','hair',.094,.132,.095,.652,.027,hairline,n=60,ste
 for sx in [-1,1]:
     for j in range(3):
         pts=[(sx*(.042+.014*j),.738,.072),(sx*(.069+.007*j),.716,.091),(sx*(.079+.005*j),.675-.009*j,.085-.013*j),(sx*(.080+.005*j),.628-.014*j,.069-.015*j),(sx*(.067+.006*j),.579-.018*j,.084-.014*j)]
-        tube('Face-framing long red lock',pts,[(.004,.002),(.016,.006),(.013,.0055),(.009,.004),(.00045,.0004)],'hairlight' if j==0 else 'hair',P_HEAD,sides=15,steps=30)
+        tube('Face-framing long red lock',pts,[(.004,.002),(.016,.006),(.013,.0055),(.009,.004),(.00045,.0004)],'hairlight' if j==0 else 'hair',P_HEAD,sides=22,steps=36)
     # outward tufts are intentional stylized swept points at temple
     pts=[(sx*.064,.709,.095),(sx*.086,.682,.079),(sx*.096,.666,.061),(sx*.109,.679,.048)]
     tube('Wind swept temple wisp',pts,[(.004,.002),(.013,.006),(.009,.005),(.0004,.0004)],'hairlight',P_HEAD,sides=12,steps=18)
@@ -507,7 +513,12 @@ fringes=[
 [(.037,.751,.069),(.057,.727,.097),(.071,.705,.107),(.074,.679,.100),(.064,.659,.103)]
 ]
 for j,pts in enumerate(fringes):
-    tube('Tapered asymmetric red bang '+str(j),pts,[(.003,.002),(.020,.008),(.019,.007),(.011,.005),(.0003,.00035)],'hairlight' if j in (0,3) else 'hair',P_HEAD,sides=17,steps=31)
+    # Central fringe opens eyebrows; long temple locks keep the elegant silhouette.
+    if j in (1,2,3):
+        pts=pts.copy()
+        pts[-1]=(pts[-1][0]+(.003 if j==2 else -.001),pts[-1][1]+.018,pts[-1][2])
+        pts[-2]=(pts[-2][0],pts[-2][1]+.007,pts[-2][2])
+    tube('Tapered asymmetric red bang '+str(j),pts,[(.003,.002),(.020,.008),(.019,.007),(.011,.005),(.0003,.00035)],'hairlight' if j in (0,3) else 'hair',P_HEAD,sides=24,steps=39)
 # A side swept asymmetry: a longer lifted fringe on one temple. Very fine
 # flyaways follow broad sculpted locks instead of spaghetti-like detached tubes.
 for pts in [
@@ -533,10 +544,10 @@ for j in range(9):
     a=2*pi*j/9;x=.019*cos(a);z=-.075+.017*sin(a)
     phase=sin(a);tailshift=.012*cos(a)
     pts=[(x,.707,z),(x*.7+tailshift,.735,-.117+.012*phase),(x*.9+tailshift,.669,-.163+.018*phase),(x*.8+tailshift,.595,-.182+.018*phase),(x*.7+tailshift,.537+.011*cos(a),-.166+.013*phase),(x*.65+tailshift-.011,.505+.02*sin(a*2),-.124)]
-    tube('Sculpted ponytail strand '+str(j),pts,[(.007,.007),(.020,.013),(.021,.017),(.019,.015),(.012,.010),(.0006,.0006)],'hairlight' if j in [0,2,5] else 'hair',P_HAIR,sides=16,steps=30)
+    tube('Sculpted ponytail strand '+str(j),pts,[(.007,.007),(.020,.013),(.021,.017),(.019,.015),(.012,.010),(.0006,.0006)],'hairlight' if j in [0,2,5] else 'hair',P_HAIR,sides=23,steps=37)
 for sx in [-1,1]:
     pts=[(sx*.022,.716,-.086),(sx*.049,.696,-.124),(sx*.053,.628,-.159),(sx*.069,.585,-.169),(sx*.049,.539,-.127)]
-    tube('Ponytail outward sweep',pts,[(.006,.004),(.014,.009),(.013,.008),(.008,.006),(.0005,.0005)],'hairlight',P_HAIR,sides=14,steps=25)
+    tube('Ponytail outward sweep',pts,[(.006,.004),(.014,.009),(.013,.008),(.008,.006),(.0005,.0005)],'hairlight',P_HAIR,sides=20,steps=31)
 # Peaked cap. The crown is asymmetric and broad as in the reference, navy
 # band, black curved visor and gold piping. No military badge or name/logo.
 def cap_crown():
@@ -661,7 +672,7 @@ for o in [o for o in scene.objects if o.type=='MESH']:
     if 'postal_blue_twill' in name: ratio=min(.68,3400/max(1,count))
     elif 'sakura_rider_deep_navy' in name: ratio=min(.62,2600/max(1,count))
     elif 'pleated skirt' in name or 'pleated_skirt' in name:ratio=.63
-    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.47
+    elif 'auburn_hair' in name or 'hair_highlights' in name or 'burgundy_hair' in name: ratio=.90
     elif 'gold_braid' in name: ratio=.52
     elif 'white_knee_socks' in name:ratio=.62
     elif 'loafers' in name:ratio=.75
@@ -713,9 +724,9 @@ for o in [o for o in scene.objects if o.type=='MESH']:
             factor=1.0
             if 'hair' in mn.lower():
                 # Broad copper sheen and layered directional strand detail.
-                factor=.82+.30*exp(-((y-.702)/.075)**2)+.06*sin(x*131+z*54+y*22)
+                factor=.73+.44*exp(-((y-.701)/.057)**2)+.075*sin(x*216+z*86+y*32)
             elif 'iris' in mn.lower():
-                factor=.58+.66*max(0,min(1,(.655-y)/.025))+.15*sin(105*x+65*y)
+                factor=.30+.90*max(0,min(1,(.658-y)/.019))+.04*sin(105*x+65*y)
             elif 'sclera' in mn.lower():
                 factor=.91+.09*max(0,min(1,(.660-y)/.025))
             elif 'twill' in mn.lower() or 'skirt' in mn.lower():
@@ -771,12 +782,12 @@ def camera(name,p,target,ortho):
 def area(name,pos,target,power,color,size):
     d=bpy.data.lights.new(name,'AREA');d.energy=power;d.color=color;d.shape='DISK';d.size=size;o=bpy.data.objects.new(name,d);scene.collection.objects.link(o);o.location=b(pos);o.rotation_euler=(Vector(b(target))-o.location).to_track_quat('-Z','Y').to_euler();return o
 scene.world.color=(.13,.15,.18);scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs['Color'].default_value=(.32,.43,.48,1);scene.world.node_tree.nodes['Background'].inputs['Strength'].default_value=.55
-area('Warm key',(-1.6,2.3,2.7),(0,.3,0),155,(1,.86,.79),2.0)
-area('Cool fill',(1.8,1.0,2.0),(0,.3,0),95,(.78,.91,1),2.5)
-area('Coral rim',(0,1.8,-1.4),(0,.3,0),145,(1,.65,.55),1.5)
+area('Warm key',(-1.6,2.3,2.7),(0,.3,0),110,(1,.92,.86),2.6)
+area('Cool fill',(1.8,1.0,2.0),(0,.3,0),78,(.89,.96,1),3.0)
+area('Coral rim',(0,1.8,-1.4),(0,.3,0),90,(1,.77,.72),2.2)
 # Save editable .blend source after studio setup but export contains only game asset.
 scene.render.engine='CYCLES';scene.cycles.samples=36;scene.cycles.use_denoising=True
-scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium Low Contrast'
+scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
 scene.render.image_settings.file_format='PNG';scene.render.resolution_percentage=100
 scene.render.resolution_x=1024;scene.render.resolution_y=1024
 scene.camera=camera('Portrait front',(.12,.68,2.5),(0,.662,.055),.34)
