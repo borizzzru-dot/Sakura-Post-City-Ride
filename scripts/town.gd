@@ -39,6 +39,7 @@ var _meshes: Dictionary = {}
 var _solid: StaticBody3D
 var _mat: StandardMaterial3D
 var _shape_count := 0
+var _celebration_root: Node3D
 
 func _ready() -> void:
 	_rng.seed = SEED
@@ -134,9 +135,9 @@ func _collide(pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
 	c.rotation.y = yaw
 	_solid.add_child(c)
 
-func _flush_batches() -> void:
+func _flush_batches(node_name: String = "TownBatches", override_material: Material = null) -> Node3D:
 	var render_root := Node3D.new()
-	render_root.name = "TownBatches"
+	render_root.name = node_name
 	add_child(render_root)
 	for key: String in _batch:
 		var entry: Dictionary = _batch[key]
@@ -153,13 +154,14 @@ func _flush_batches() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.name = key
 		mi.multimesh = mm
-		mi.material_override = _mat
+		mi.material_override = override_material if override_material != null else _mat
 		# Low-cost directional shadows; disable on very distant hills only.
-		if key.begins_with("flat_") or (key.begins_with("ball") and (absf(transforms[0].origin.z) > 280.0 or absf(transforms[0].origin.x) > 245.0)):
+		if override_material != null or key.begins_with("flat_") or (key.begins_with("ball") and (absf(transforms[0].origin.z) > 280.0 or absf(transforms[0].origin.x) > 245.0)):
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# Spatially partitioned groups keep draw calls and offscreen detail bounded.
 		# No range cutoff on road or landmarks, avoiding visible terrain popping.
 		render_root.add_child(mi)
+	return render_root
 
 func _surface_rect(x0: float, x1: float, z0: float, z1: float, top: float, thick: float, color: Color, collision: bool = false) -> void:
 	var center := Vector3((x0 + x1) * 0.5, top - thick * 0.5, (z0 + z1) * 0.5)
@@ -980,3 +982,44 @@ func _make_road_details() -> void:
 				_put("cyl",table+Vector3(0,.91,0),Vector3(.9,.10,.9),Color("#a98c6d"))
 				_segment(table+Vector3(0,.92,0),table+Vector3(0,2.77,0),.11,INK)
 				_put("cone",table+Vector3(0,2.67,0),Vector3(2.35,.5,2.35),ROSE if x<80 else Color("#8eb9bc"))
+
+# The completed letter-story leaves a little permanent festival in town.
+# Built lazily once; callers can toggle without duplicating nodes or collision.
+func set_celebration(enabled: bool) -> void:
+	if is_instance_valid(_celebration_root):
+		_celebration_root.visible = enabled
+		return
+	if not enabled:
+		return
+	var saved_batches := _batch
+	_batch = {}
+	var warm := StandardMaterial3D.new()
+	warm.vertex_color_use_as_albedo = true
+	# Warm-looking paper lanterns even without costly per-lantern omni lights.
+	warm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Postal hub, the park approach, the shrine district and the market street.
+	for arch: Vector3 in [Vector3(0,0,-88),Vector3(0,0,-77),Vector3(0,0,73),Vector3(0,0,91),Vector3(0,0,190),Vector3(-125,0,33),Vector3(195,0,33)]:
+		var span := 7.8 if is_zero_approx(arch.x) else 6.6
+		for side: float in [-1.0,1.0]:
+			var footing := arch + Vector3(side*span,0,0)
+			_segment(footing,footing+Vector3(0,5.65,0),.12,TIMBER)
+			_box(footing+Vector3(0,.18,0),Vector3(.32,.36,.32),INK)
+			_ball(footing+Vector3(0,5.7,0),Vector3(.24,.24,.24),GOLD)
+		for i in range(11):
+			var u := float(i)/10.0
+			var v := float(i+1)/10.0
+			var x := lerpf(-span,span,u)
+			var height := 5.6 - sin(PI*u)*.72
+			var p := arch+Vector3(x,height,0)
+			if i<10:
+				var next := arch+Vector3(lerpf(-span,span,v),5.6-sin(PI*v)*.72,0)
+				_segment(p,next,.06,TIMBER)
+			if i%2==1:
+				var paper := Color("#ffcc90") if i%4==1 else Color("#f8919a")
+				_segment(p,p-Vector3(0,.27,0),.05,TIMBER)
+				_put("cyl",p-Vector3(0,.44,0),Vector3(.30,.12,.30),GOLD,Basis.IDENTITY,false)
+				_ball(p-Vector3(0,.73,0),Vector3(.56,.60,.56),paper)
+				_put("cyl",p-Vector3(0,1.02,0),Vector3(.28,.09,.28),TIMBER,Basis.IDENTITY,false)
+				_segment(p-Vector3(0,1.04,0),p-Vector3(0,1.18,0),.06,ROSE)
+	_celebration_root = _flush_batches("FestivalLanterns",warm)
+	_batch = saved_batches

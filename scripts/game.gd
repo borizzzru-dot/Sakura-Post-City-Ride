@@ -183,8 +183,7 @@ func return_menu() -> void:
 		ScoreStore.record_shift(session.finish(),session.cursor,false)
 	phase = "menu"
 	portrait_fill.visible = true
-	if town.has_method("set_celebration"):
-		town.call("set_celebration", ScoreStore.story_chapter >= 4)
+	town.call("set_celebration", ScoreStore.story_chapter >= 4)
 	session.active = false
 	pending_finish = false
 	rider.driving = false
@@ -334,9 +333,8 @@ func _finish_shift() -> void:
 	hud.clear_touch()
 	hud.set_results(points,session.cursor,session.route.size(),session.time_bonus,ScoreStore.best_score,saved)
 	if completed and play_kind=="story":
-		if town.has_method("set_celebration"):
-			town.call("set_celebration",ScoreStore.story_chapter>=4)
-		hud.set_chapter_result(chapter)
+		town.call("set_celebration",ScoreStore.story_chapter>=4)
+		hud.set_chapter_result(chapter, CourierStory.reply(str(session.route.back()["id"])))
 	hud.set_mode("results")
 	_qa("SAKURA_QA_SHIFT_END")
 

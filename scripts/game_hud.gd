@@ -555,7 +555,7 @@ func set_story(chapter: int) -> void:
 	menu_start_button.text = "ПРОДОЛЖИТЬ ИСТОРИЮ ›" if chapter < 4 else "ПОВТОРИТЬ МАРШРУТ ›"
 	_layout()
 
-func set_chapter_result(chapter: int) -> void:
+func set_chapter_result(chapter: int, final_reply: String = "") -> void:
 	results_title.text = "ГЛАВА ЗАВЕРШЕНА"
-	results_detail.text += "\n\n"+CourierStory.ending(chapter)
+	results_detail.text += "\n\n"+final_reply+"\n\n"+CourierStory.ending(chapter)
 	_layout()

@@ -55,6 +55,10 @@ func _run() -> void:
 			game.rig.snap()
 			await capture("district-%d" % district)
 			break
+	game.town.set_celebration(true)
+	game.rider.place_at(Vector3(0,.04,-66),0.0)
+	game.rig.snap()
+	await capture("festival")
 	game.queue_free()
 	await process_frame
 	quit(1 if failed else 0)
