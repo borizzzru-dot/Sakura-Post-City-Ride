@@ -172,7 +172,11 @@ def ribbon(name,path,width,ma,parent=ROOT,front=True,steps=16):
     bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.modifier_apply(modifier=m.name);o.select_set(False)
     return o
 # Body: shaped tailored garment, not primitive limbs or uncovered anatomy.
-loft('Tailored jacket',[(.071,.138,.093,-.003),(.098,.131,.087,.001),(.139,.107,.069,.007),(.19,.106,.073,.015),(.29,.130,.086,.021),(.365,.145,.075,.025),(.404,.14,.066,.030),(.444,.068,.046,.034),(.461,.047,.039,.036)],'jacket',steps=32,n=48)
+JACKET_PROFILE=[(.071,.138,.093,-.003),(.098,.131,.087,.001),(.139,.107,.069,.007),(.19,.106,.073,.015),(.29,.130,.086,.021),(.365,.145,.075,.025),(.404,.14,.066,.030),(.444,.068,.046,.034),(.461,.047,.039,.036)]
+loft('Tailored jacket',JACKET_PROFILE,'jacket',steps=32,n=48)
+def jacket_surface(x,y,front=True,margin=.006):
+    w,d,cz=interpolate(JACKET_PROFILE,y)
+    return cz+(1 if front else -1)*(d*sqrt(max(.01,1-(x/w)**2))+margin)
 loft('Opaque safety shorts seat',[( -.055,.105,.079,.014),(-.025,.139,.091,.005),(.03,.142,.096,.005),(.064,.121,.079,.004),(.107,.111,.073,.005)],'navy',n=36,steps=14)
 # Standing pleats over opaque safety shorts. Thick double
 # wall fabric avoids backface holes; opaque safety shorts guarantee coverage.
@@ -215,17 +219,18 @@ line('Buckle tongue',[(-.009,.153,.095),(.010,.153,.095)],.0016,'gold')
 loft('Jacket lower hem ivory piping',[(.069,.139,.094,-.003),(.073,.138,.094,0),(.077,.137,.093,.001)],'logo',n=42,steps=4)
 loft('High navy service collar',[(.459,.050,.042,.034),(.472,.05,.041,.035),(.488,.046,.038,.035)],'navy',n=36,steps=8)
 loft('Collar fine white piping',[(.484,.047,.039,.035),(.487,.047,.039,.035),(.490,.046,.038,.035)],'logo',n=32,steps=4)
-loft('Neck',[(.461,.039,.034,.032),(.480,.034,.033,.033),(.499,.032,.032,.034),(.518,.035,.034,.036),(.542,.045,.040,.039)],'skin',n=40,steps=20)
-line('Jacket asymmetric ivory placket',[(.012,.08,.092),(.012,.132,.085),(.012,.179,.089),(.012,.26,.105),(.012,.36,.102),(.012,.448,.080),(-.028,.471,.072)],.0022,'logo')
+loft('Neck',[(.461,.039,.034,.032),(.480,.034,.033,.033),(.499,.032,.032,.034),(.527,.035,.034,.036),(.551,.045,.040,.039)],'skin',n=40,steps=20)
+line('Continuous tailored ivory piping',[(.012,.080+i*.365/40,jacket_surface(.012,.080+i*.365/40,margin=.0055)) for i in range(41)],.0023,'logo',steps=64)
+line('Collar angled ivory piping',[(.012,.445,jacket_surface(.012,.445,margin=.0055)),(.009,.454,.082),(-.005,.465,.081),(-.028,.475,.072)],.0023,'logo',steps=22)
 for y,z in [(.193,.09),(.247,.103),(.300,.112),(.351,.107),(.401,.092)]:
-    ell('Gold service button',(-.008,y,z),(.0058,.0058,.003),'gold',seg=16,rings=9)
+    ell('Gold service button',(-.008,y,jacket_surface(-.008,y,margin=.007)),(.0058,.0058,.003),'gold',seg=16,rings=9)
 for zz in [-1,1]:
     # diagonal lapel from knit collar to shoulder and inner line down
     # Layered fitted shoulder epaulet and garment piping.
-    bevelbox('Blue shoulder epaulet',(zz*.112,.411,.026),(.062,.012,.045),'navy',bevel=.004)
-    line('Epaulet gold edge',[(zz*.083,.42,.048),(zz*.118,.419,.05),(zz*.139,.409,.048)],.0024,'gold')
-    ell('Epaulet button',(zz*.089,.423,.047),(.007,.004,.006),'gold',seg=14,rings=8)
-    line('Jacket tailored shoulder seam',[(zz*.039,.447,.069),(zz*.075,.419,.075),(zz*.126,.387,.055)],.0014,'jacketshadow')
+    bevelbox('Blue shoulder epaulet',(zz*.117,.424,.040),(.074,.012,.056),'navy',bevel=.004)
+    line('Epaulet gold edge',[(zz*.083,.430,.065),(zz*.118,.431,.068),(zz*.151,.424,.063)],.0024,'gold')
+    ell('Epaulet button',(zz*.091,.431,.055),(.007,.004,.006),'gold',seg=14,rings=8)
+    line('Jacket tailored shoulder seam',[(zz*.039,.443,jacket_surface(zz*.039,.443,margin=.005)),(zz*.075,.420,jacket_surface(zz*.075,.420,margin=.005)),(zz*.126,.387,jacket_surface(zz*.126,.387,margin=.005))],.0014,'jacketshadow')
     # chest pocket and sleeve shoulder patch
     bevelbox('Chest pocket', (zz*.078,.261,.091),(.064,.056,.007),'jacketshadow',bevel=.006)
     bevelbox('Pocket face',(zz*.078,.264,.097),(.059,.049,.006),'jacket',bevel=.005)
@@ -264,7 +269,7 @@ for zz in [-1,1]:
     line('Toe seam',[(hx-.038,fy-.01,.095),(hx,fy+.002,.134),(hx+.038,fy-.01,.095)],.002,'shoeshade',foot)
     # Sleeves with bend at elbow and articulated glove grip
     arm_existing=set(scene.objects)
-    tube('Continuous jacket sleeve '+str(zz),[(zz*.128,.378,.022),(zz*.177,.35,.086),(zz*.226,.279,.179),(zz*.257,.267,.26),(zz*.26,.303,.35),(zz*.257,.368,.45),(zz*.251,.428,.55)],[(.06,.058),(.058,.05),(.047,.043),(.043,.041),(.042,.04),(.036,.035),(.032,.032)],'jacket',sides=25,steps=36)
+    tube('Continuous jacket sleeve '+str(zz),[(zz*.128,.378,.022),(zz*.177,.35,.086),(zz*.226,.279,.179),(zz*.257,.267,.26),(zz*.26,.303,.35),(zz*.257,.368,.45),(zz*.251,.428,.55)],[(.050,.048),(.049,.045),(.043,.040),(.043,.041),(.042,.04),(.036,.035),(.032,.032)],'jacket',sides=25,steps=36)
     # sleeve accent at wrist, small offset strip and cuff
     tube('Uniform navy cuff '+str(zz),[(zz*.253,.409,.514),(zz*.251,.428,.547),(zz*.25,.442,.572)],[(.036,.036),(.034,.034),(.030,.031)],'navy',sides=22,steps=10)
     for i in [0,1]:
@@ -291,9 +296,12 @@ for zz in [-1,1]:
     ell('Shoulder badge',(zz*.187,.35,.052),(.007,.028,.024),'teal',seg=14,rings=8)
     ell('Shoulder badge center',(zz*.192,.35,.052),(.005,.015,.013),'gold',seg=12,rings=7)
 # strap and satchel, snug right hip offset so no interference with knee/handlebars
-ribbon('Leather diagonal satchel strap',[(-.102,.417,.055),(-.075,.379,.097),(-.026,.296,.115),(.039,.198,.102),(.102,.106,.075),(.137,.036,.036)],.029,'coral',steps=26)
+strapxy=[(-.088,.427),(-.079,.391),(-.055,.347),(-.026,.296),(.006,.244),(.039,.198),(.073,.151),(.106,.106)]
+frontstrap=[(x,y,jacket_surface(x,y,margin=.010)) for x,y in strapxy]+[(.137,.036,.038)]
+ribbon('Leather diagonal satchel strap',frontstrap,.029,'coral',steps=45)
+ribbon('Shoulder leather wrap',[(-.088,.427,jacket_surface(-.088,.427,margin=.010)),(-.096,.435,.025),(-.099,.426,-.015),(-.095,.39,-.045)],.028,'coral',steps=24)
 ribbon('Back strap',[(-.102,.417,-.001),(-.095,.37,-.050),(-.047,.281,-.062),(.035,.16,-.070),(.133,.045,-.035)],.029,'coral',steps=20)
-for p in [(-.083,.38,.105),(.033,.205,.11)]:
+for p in [(-.075,.38,jacket_surface(-.075,.38,margin=.018)),(.033,.205,jacket_surface(.033,.205,margin=.018))]:
     bevelbox('Strap adjuster',p,(.035,.02,.009),'metal',bevel=.003,rot=.38)
 bag=(.162,.036,-.065)
 bevelbox('Postal satchel body',bag,(.136,.180,.104),'coral',bevel=.012,rot=-.07)
@@ -331,7 +339,7 @@ for sx in [-1,1]:
     for j in range(2):
         tube('Shoulder cloth drape',[(sx*.075,.409-j*.009,.061),(sx*.109,.394-j*.009,.067),(sx*.132,.379-j*.009,.060)],[(.0002,.0002),(.0015,.0007),(.0002,.0002)],'teallight',sides=7,steps=10)
 # Head surface: continuous carefully tapered jaw, brow and cranial contours.
-PROFILE=[(.513,.002,.003,.053),(.516,.011,.014,.053),(.522,.025,.026,.052),(.535,.040,.041,.050),(.549,.054,.055,.046),(.570,.069,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
+PROFILE=[(.535,.002,.003,.053),(.539,.011,.014,.053),(.545,.025,.026,.052),(.554,.040,.041,.050),(.566,.057,.057,.046),(.580,.071,.072,.040),(.593,.081,.080,.035),(.618,.087,.083,.034),(.647,.089,.083,.033),(.677,.086,.081,.032),(.708,.081,.077,.030),(.741,.065,.067,.025),(.769,.036,.044,.022),(.779,.007,.012,.019)]
 def bump(x,y):
     return .009*exp(-(x/.011)**2-((y-.615)/.0155)**2)+.0042*exp(-(x/.011)**2-((y-.639)/.029)**2)+.0018*(exp(-((x-.043)/.021)**2)+exp(-((x+.043)/.021)**2))*exp(-((y-.602)/.020)**2)
 def face_z(x,y):
@@ -430,7 +438,7 @@ for sx in [-1,1]:
     bpy.context.view_layer.update();EYE_PIVOTS.append(eye)
     # Sclera, almond face-mounted lens opening, not button spheres.
     patch('Sculpted eye white',(sx*EYEX,EYE_Y),lambda t:almond(sx,t)[:2],lambda x,y:eyesurf(sx,x,y),'white',parent=eye,n=52,rings=9)
-    ix=sx*EYEX-.001*sx;iy=EYE_Y+.0038
+    ix=sx*EYEX-.0042*sx;iy=EYE_Y+.0038
     ellipse_patch('Iris limbal ring',ix,iy,.0146,.0154,lambda x,y:eyesurf(sx,x,y)+.0008,'irisrim',parent=eye)
     ellipse_patch('Iris sea glass',ix,iy,.0134,.0145,lambda x,y:eyesurf(sx,x,y)+.00125,'iris',parent=eye)
     # Irises feature faint radial flecks, multi-layer pupil and painted depth
@@ -451,7 +459,7 @@ for sx in [-1,1]:
     # Painted tapered eyelid ribbon lies almost flush to face, avoiding toy-like rope lashes.
     vv=[];ff=[]
     for k,(x,y,z) in enumerate(pts):
-        press=.00035+.0021*sin(pi*k/14)**.72
+        press=.00055+.0027*sin(pi*k/14)**.72
         vv.extend([(x,y-.0003,z+.00035),(x,y+press,face_z(x,y+press)+.0018)])
     for k in range(14):ff.append((2*k,2*k+1,2*k+3,2*k+2))
     mesh('Tapered painted upper eyelid',vv,ff,'lash',eye)
@@ -724,7 +732,13 @@ for o in [o for o in scene.objects if o.type=='MESH']:
             factor=1.0
             if 'hair' in mn.lower():
                 # Broad copper sheen and layered directional strand detail.
-                factor=.73+.44*exp(-((y-.701)/.057)**2)+.075*sin(x*216+z*86+y*32)
+                factor=.78+.44*exp(-((y-.700)/.044)**2)
+                # Fine curved painted highlights emphasize flow along the locks,
+                # not glossy blobs; color modulation survives mobile lighting.
+                stripe=max(0,sin(x*263+z*74+y*38))**6
+                sheen=exp(-((y-.686+.035*sin(x*19))/ .041)**2)
+                amount=.28*stripe*sheen+.18*sheen
+                c=tuple(c[k]*(1-amount)+col('D45A53')[k]*amount for k in range(3))+(1,)
             elif 'iris' in mn.lower():
                 factor=.30+.90*max(0,min(1,(.658-y)/.019))+.04*sin(105*x+65*y)
             elif 'sclera' in mn.lower():
