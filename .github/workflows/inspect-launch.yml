@@ -1,0 +1,20 @@
+name: Inspect isolated emulator launch failure
+on:
+  push:
+    branches: [inspection/sakura-vulkan-launch-log]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: sakura-android-emulator-api36
+          run-id: 52839009090
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Only engine and app crash diagnostics (synthetic emulator)
+        run: |
+          grep -Ei 'godot|Vulkan|VkInstance|ru\.borizzzru\.sakurapost|FATAL EXCEPTION|AndroidRuntime|Fatal signal|SIGSEGV|OutOfMemory' evidence/logcat.txt | tail -n 160 || true
