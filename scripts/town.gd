@@ -1060,7 +1060,7 @@ func _make_southern_coast() -> void:
 		if abs(x)<8:
 			continue
 		_box(Vector3(x,.53,-126.7),Vector3(.20,1.04,.21),Color("#7e8a87"))
-		if x%14==0 and not _near_cross(float(x),FULL_ROAD_X,8):
+		if (x+240)%14==0 and not _near_cross(float(x),FULL_ROAD_X,8):
 			_tree(Vector3(x,.0,-113.8),.87,x<60)
 	# Tiered island landforms, cool in the distance and warmer in the foreground.
 	for data: Array in [
