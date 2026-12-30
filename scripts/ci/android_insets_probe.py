@@ -146,8 +146,13 @@ def main(args):
                 break
             time.sleep(2)
         require(game is not None,"No distinct ride frame after tapping story")
-        # Isolate backgrounding without driving; no contact is held.
-        screenshot("03-stationary")
+        # Actual control centers from the verified system-bars viewport.
+        # Physical content: 1528x684, y offset 36; logical canvas 1608x720.
+        touch(game,.893,.859,end=(.893,.859),ms=2200)
+        marker("SAKURA_QA_THROTTLE")
+        touch(game,.076,.847,end=(.12,.847),ms=1200)
+        marker("SAKURA_QA_STEER")
+        screenshot("03-controls")
         time.sleep(2)
         foreground_count = logs().count("SAKURA_QA_APP_FOREGROUND") if args.mode=="qa" else 0
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
