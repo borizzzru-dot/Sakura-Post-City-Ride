@@ -78,12 +78,12 @@ def main(args):
         if args.mode == "qa":
             wait_until(lambda: name in logs(), 120, "Missing real UI event marker: " + name)
 
-    def primary_button(im):
+    def primary_button(im, centered=False):
         scan = im.resize((320,180))
         groups = []
         for y in range(8,172):
             line = []
-            for x in range(5,142):
+            for x in (range(75,245) if centered else range(5,142)):
                 r,g,b = scan.getpixel((x,y))
                 if r > 190 and 120 < g < 230 and b < 170 and r > g and g-b > 40:
                     line.append(x)
@@ -99,7 +99,7 @@ def main(args):
         mid = target[len(target)//2]
         return ((min(mid[1])+max(mid[1]))/640,mid[0]/180)
 
-    def wait_menu(name):
+    def wait_menu(name, centered=False):
         # Scene can signal _ready before the first GPU frame reaches SurfaceFlinger.
         # Wait for the actual button to appear, not merely the Godot splash.
         end = time.monotonic()+135
@@ -108,11 +108,11 @@ def main(args):
             im = Image.open(BytesIO(raw)).convert("RGB")
             if im.width>im.height and im.width>=640 and im.height>=360:
                 im.save(out/f"{name}.png")
-                target = primary_button(im)
+                target = primary_button(im,centered)
                 if target is not None:
                     return im,target
             time.sleep(2)
-        raise AssertionError("Story menu was not drawn within 135 s")
+        raise AssertionError(("Pause" if centered else "Story")+" menu was not drawn within 135 s")
 
     try:
         # This is a disposable AVD, not a user's phone. Keep actual 20:9 ratio
@@ -148,11 +148,23 @@ def main(args):
         screenshot("03-controls")
         require(alive(), "Game stopped after controls")
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
+        marker("SAKURA_QA_PAUSE_RIDE")
         time.sleep(3)
         launch()
-        time.sleep(3)
-        screenshot("04-resume")
-        require(alive(), "Game stopped on lifecycle resume")
+        pause,pause_target = wait_menu("04-pause",centered=True)
+        touch(pause,*pause_target)
+        marker("SAKURA_QA_RESUME_RIDE")
+        end = time.monotonic()+100
+        resumed = False
+        while time.monotonic()<end:
+            raw = adb("exec-out","screencap","-p",binary=True)
+            im = Image.open(BytesIO(raw)).convert("RGB")
+            if im.width>im.height and primary_button(im,True) is None and max(ImageStat.Stat(im.resize((80,45))).stddev)>12:
+                im.save(out/"04-resume.png")
+                resumed = True
+                break
+            time.sleep(2)
+        require(resumed and alive(), "Game failed to resume visible ride")
         adb("shell", "am", "force-stop", pkg)
         launch()
         wait_menu("05-relaunch")
@@ -167,7 +179,7 @@ def main(args):
                           "page_size":adb("shell","getconf","PAGESIZE").strip(),
                           "apk_sha256":h.hexdigest(),
                           "mode":args.mode,"real_touch_markers":args.mode=="qa",
-                          "screenshots":5,"hardware_gpu":False}, indent=2))
+                          "screenshots":6,"hardware_gpu":False}, indent=2))
     finally:
         try:
             (out / "logcat.txt").write_text(logs(), encoding="utf-8")

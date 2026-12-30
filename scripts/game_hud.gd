@@ -14,6 +14,7 @@ signal deliver_requested
 signal camera_requested
 signal reset_requested
 signal quality_requested
+signal portrait_requested
 
 const INK := Color("#132d3a")
 const CREAM := Color("#fff6e6")
@@ -31,7 +32,9 @@ var mode: String = "menu"
 var menu_panel: PanelContainer
 var pause_panel: PanelContainer
 var results_panel: PanelContainer
+var results_again: Button
 var menu_start_button: Button
+var portrait_button: Button
 var story_description: Label
 var chapter_title: Label
 var free_button: Button
@@ -90,6 +93,10 @@ func _ready() -> void:
 	_build_menu()
 	_build_pause()
 	_build_results()
+	portrait_button = _button("Сакура • портрет")
+	portrait_button.name = "PortraitView"
+	add_child(portrait_button)
+	portrait_button.pressed.connect(func() -> void: portrait_requested.emit())
 	pause_button = _button("Ⅱ  ПАУЗА", false)
 	pause_button.name = "PauseRide"
 	add_child(pause_button)
@@ -231,9 +238,9 @@ func _build_results() -> void:
 	# prevents autowrap calculating hundreds of one-character rows.
 	results_detail.custom_minimum_size.x = 390.0
 	content.add_child(results_detail)
-	var again := _button("НОВАЯ СМЕНА  ›", true)
-	content.add_child(again)
-	again.pressed.connect(func() -> void: restart_requested.emit())
+	results_again = _button("НОВАЯ СМЕНА  ›", true)
+	content.add_child(results_again)
+	results_again.pressed.connect(func() -> void: restart_requested.emit())
 	var menu := _button("Главное меню")
 	content.add_child(menu)
 	menu.pressed.connect(func() -> void: menu_requested.emit())
@@ -250,6 +257,7 @@ func set_records(best: int, delivered_count: int, next_quality: String) -> void:
 	quality_button.text = "Графика: высокая" if quality == "high" else "Графика: сбалансированная"
 
 func set_results(points: int, delivered_count: int, planned: int, bonus: int, best: int, saved: bool) -> void:
+	results_again.text = "НОВАЯ СМЕНА  ›"
 	results_title.text = "ВСЯ ПОЧТА ДОСТАВЛЕНА!" if delivered_count == planned else "СМЕНА ЗАВЕРШЕНА"
 	results_detail.text = "Доставлено: %d из %d\nЗа письма: %d\nБонус за время: +%d\nИТОГО: %d баллов\nЛучший результат: %d" % [delivered_count, planned, delivered_count * DeliverySession.POINTS_PER_LETTER, bonus, points, best]
 	if not saved:
@@ -258,6 +266,7 @@ func set_results(points: int, delivered_count: int, planned: int, bonus: int, be
 func set_mode(next: String) -> void:
 	mode = next
 	menu_panel.visible = mode == "menu"
+	portrait_button.visible = mode == "menu"
 	pause_panel.visible = mode == "paused"
 	results_panel.visible = mode == "results"
 	var playing: bool = mode == "playing"
@@ -303,6 +312,8 @@ func _layout() -> void:
 	camera_button.size = Vector2(78.0, 44.0)
 	reset_button.position = Vector2(map_rect.position.x, map_rect.end.y + 9.0)
 	reset_button.size = Vector2(map_rect.size.x, 40.0)
+	portrait_button.position = Vector2(w-safe_right-250.0,h-safe_bottom-74.0)
+	portrait_button.size = Vector2(220.0,46.0)
 	queue_redraw()
 
 func update_game(points: int, count: int, max_count: int, left: float, name: String,
@@ -396,7 +407,8 @@ func _draw() -> void:
 	var knob: Vector2 = stick_center + joy_vector * 39.0
 	draw_circle(knob,32,Color("#bdd8d6"))
 	draw_circle(knob,26,Color("#e8f0e7"))
-	_center("РУЛЬ",stick_center.x-76,stick_center.y+JOY_RADIUS+23,152,15,CREAM,true)
+	_glass(Rect2(stick_center.x-47,stick_center.y+JOY_RADIUS+5,94,26),DARK_GLASS,13)
+	_center("РУЛЬ",stick_center.x-47,stick_center.y+JOY_RADIUS+24,94,15,CREAM,true)
 	_draw_control(gas_center,GAS_RADIUS,"ТОЛЧОК",has_role("gas"),Color("#71d6b7"),"up")
 	_draw_control(brake_center,BRAKE_RADIUS,"ТОРМОЗ",has_role("brake"),PINK,"stop")
 	_draw_control(mail_center,MAIL_RADIUS,"ПИСЬМО",can_deliver,GOLD,"mail")
@@ -562,7 +574,8 @@ func set_story(chapter: int) -> void:
 	call_deferred("_layout")
 
 func set_chapter_result(chapter: int, final_reply: String = "") -> void:
-	results_title.text = "ГЛАВА ЗАВЕРШЕНА"
+	results_title.text = "ИСТОРИЯ ЗАВЕРШЕНА" if chapter == 3 else "ГЛАВА ЗАВЕРШЕНА"
+	results_again.text = "ПОВТОРИТЬ МАРШРУТ ›" if chapter == 3 else "СЛЕДУЮЩАЯ ГЛАВА ›"
 	results_detail.text += "\n\n"+final_reply+"\n\n"+CourierStory.ending(chapter)
 	_layout()
 	call_deferred("_layout")

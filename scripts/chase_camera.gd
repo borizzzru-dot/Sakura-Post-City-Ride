@@ -35,7 +35,7 @@ func follow(value: PostalScooter) -> void:
 	snap()
 
 func set_view(mode: String) -> void:
-	if mode in ["hero", "chase", "wide", "front"]:
+	if mode in ["hero", "portrait", "proof_portrait", "proof_body", "chase", "wide", "front"]:
 		view_mode = mode
 		manual_orbit = 0.0
 
@@ -48,6 +48,10 @@ func orbit(amount: float) -> void:
 	manual_orbit = clampf(manual_orbit + amount, -0.8, 0.8)
 
 func _target_yaw() -> float:
+	if view_mode in ["portrait","proof_portrait"]:
+		return subject.rotation.y+0.32+manual_orbit
+	if view_mode == "proof_body":
+		return subject.rotation.y + 0.54 + manual_orbit
 	if view_mode == "hero":
 		return subject.rotation.y + 0.63 + manual_orbit
 	if view_mode == "front":
@@ -55,6 +59,10 @@ func _target_yaw() -> float:
 	return subject.rotation.y + PI + manual_orbit
 
 func _target_pitch() -> float:
+	if view_mode in ["portrait","proof_portrait"]:
+		return -0.03
+	if view_mode == "proof_body":
+		return -0.08
 	if view_mode == "hero":
 		return -0.14
 	if view_mode == "front":
@@ -64,6 +72,10 @@ func _target_pitch() -> float:
 	return -0.26
 
 func _target_length() -> float:
+	if view_mode in ["portrait","proof_portrait"]:
+		return 1.15
+	if view_mode == "proof_body":
+		return 2.55
 	if view_mode == "hero":
 		return 2.9
 	if view_mode == "front":
@@ -73,11 +85,22 @@ func _target_length() -> float:
 	return 4.05 + clampf(subject.actual_speed / 12.0, 0.0, 1.0) * 0.70
 
 func _target_pos() -> Vector3:
+	if view_mode in ["portrait","proof_portrait"]:
+		return subject.global_position + Vector3(0.0,1.46,-0.15)
+	if view_mode == "proof_body":
+		return subject.global_position + Vector3(0.0,0.86,-0.08)
 	var p: Vector3 = subject.global_position + Vector3(0.0, 1.30, 0.0)
 	if view_mode == "hero":
 		# Offset composition leaves room for left-side menu; no cropping face.
 		p += subject.forward_vector() * 0.06 + Vector3(0.0,-0.35,0.0)
 	return p
+
+func _horizontal_offset() -> float:
+	if view_mode == "portrait":
+		return -0.38
+	if view_mode == "hero":
+		return -1.05
+	return 0.0
 
 func snap() -> void:
 	if subject == null:
@@ -86,7 +109,8 @@ func snap() -> void:
 	rotation.y = _target_yaw()
 	pivot.rotation.x = _target_pitch()
 	arm.spring_length = _target_length()
-	camera.h_offset = -1.05 if view_mode == "hero" else 0.0
+	camera.h_offset = _horizontal_offset()
+	camera.fov = 44.0 if view_mode in ["portrait","proof_portrait"] else (48.0 if view_mode=="proof_body" else 62.0)
 
 func _physics_process(delta: float) -> void:
 	if subject == null:
@@ -96,5 +120,6 @@ func _physics_process(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _target_yaw(), 1.0 - exp(-5.5 * delta))
 	pivot.rotation.x = lerpf(pivot.rotation.x, _target_pitch(), weight)
 	arm.spring_length = lerpf(arm.spring_length, _target_length(), weight)
-	var offset: float = -1.05 if view_mode == "hero" else 0.0
+	var offset: float = _horizontal_offset()
+	camera.fov = lerpf(camera.fov,44.0 if view_mode in ["portrait","proof_portrait"] else (48.0 if view_mode=="proof_body" else 62.0),weight)
 	camera.h_offset = lerpf(camera.h_offset, offset, weight)

@@ -11,6 +11,7 @@ var marker: DeliveryTarget
 var hud: PostalHUD
 var sun: DirectionalLight3D
 var portrait_fill: OmniLight3D
+var portrait_rim: OmniLight3D
 var environment: Environment
 var session := DeliverySession.new()
 var phase: String = "boot"
@@ -58,9 +59,9 @@ func _ready() -> void:
 	# During gameplay the city uses the single directional sun.
 	portrait_fill = OmniLight3D.new()
 	portrait_fill.name = "PortraitFill"
-	portrait_fill.position = Vector3(0.65,2.2,1.6)
-	portrait_fill.light_energy = 1.3
-	portrait_fill.light_color = Color("#ffe7d3")
+	portrait_fill.position = Vector3(0.45,1.55,1.4)
+	portrait_fill.light_energy = 2.0
+	portrait_fill.light_color = Color("#fff4ec")
 	portrait_fill.omni_range = 3.5
 	portrait_fill.omni_attenuation = 1.4
 	portrait_fill.shadow_enabled = false
@@ -71,6 +72,14 @@ func _ready() -> void:
 		for mesh in rider.rider_model.find_children("*","MeshInstance3D",true,false):
 			(mesh as MeshInstance3D).layers = 2
 	rider.add_child(portrait_fill)
+	portrait_rim = OmniLight3D.new()
+	portrait_rim.position = Vector3(-0.8,1.72,-0.9)
+	portrait_rim.light_color = Color("#dce9ff")
+	portrait_rim.light_energy = 0.8
+	portrait_rim.omni_range = 2.8
+	portrait_rim.light_cull_mask = 2
+	portrait_rim.shadow_enabled = false
+	rider.add_child(portrait_rim)
 	rig = PostalCamera.new()
 	rig.name = "CameraRig"
 	rig.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -99,6 +108,7 @@ func _ready() -> void:
 	hud.camera_requested.connect(rig.cycle_view)
 	hud.reset_requested.connect(reset_position)
 	hud.quality_requested.connect(_toggle_quality)
+	hud.portrait_requested.connect(_toggle_portrait)
 	_apply_quality()
 	return_menu()
 	_qa("SAKURA_QA_MENU_READY")
@@ -180,6 +190,14 @@ func _toggle_quality() -> void:
 		hud.notify("Не удалось сохранить настройки")
 	_apply_quality()
 
+func _toggle_portrait() -> void:
+	if phase != "menu":
+		return
+	var close: bool = rig.view_mode != "portrait"
+	rig.set_view("portrait" if close else "hero")
+	rig.snap()
+	hud.portrait_button.text = "Сакура • полный рост" if close else "Сакура • портрет"
+
 func return_menu() -> void:
 	if rider == null or hud == null:
 		return
@@ -188,6 +206,8 @@ func return_menu() -> void:
 		ScoreStore.record_shift(session.finish(),session.cursor,false)
 	phase = "menu"
 	portrait_fill.visible = true
+	portrait_rim.visible = true
+	hud.portrait_button.text = "Сакура • портрет"
 	town.call("set_celebration", ScoreStore.story_chapter >= 4)
 	session.active = false
 	pending_finish = false
@@ -218,6 +238,7 @@ func start_ride() -> void:
 	get_tree().paused = false
 	phase = "playing"
 	portrait_fill.visible = false
+	portrait_rim.visible = false
 	pending_finish = false
 	qa_throttle_logged = false
 	qa_steer_logged = false
@@ -261,6 +282,7 @@ func pause_ride() -> void:
 	hud.clear_touch()
 	hud.set_mode("paused")
 	get_tree().paused = true
+	_qa("SAKURA_QA_PAUSE_RIDE")
 
 func resume_ride() -> void:
 	if phase != "paused":
@@ -271,6 +293,7 @@ func resume_ride() -> void:
 	rider.stop_input()
 	rider.driving = true
 	hud.set_mode("playing")
+	_qa("SAKURA_QA_RESUME_RIDE")
 
 func reset_position() -> void:
 	if phase != "playing":

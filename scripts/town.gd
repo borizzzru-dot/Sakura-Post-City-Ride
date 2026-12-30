@@ -897,7 +897,7 @@ func _make_market_landmark(p: Vector3) -> void:
 		_detail(tower,yaw,Vector3(.23,5.55,1.78),Vector3(.47,.09,.05),INK)
 
 func _make_harbor_landmark(p: Vector3) -> void:
-	_surface_rect(227,240,SOUTH,NORTH,.04,.08,Color("#c7c1ad"))
+	_surface_rect(227,240,SOUTH,NORTH,.04,.08,Color("#89988f"))
 	# Promenade, stone sea wall, bollards and steps toward ornamental moored boats.
 	_box(Vector3(239.2,.47,(SOUTH+NORTH)/2.0),Vector3(.9,.94,NORTH-SOUTH),Color("#c4b5a0"))
 	_collide(Vector3(239.2,.53,(SOUTH+NORTH)/2.0),Vector3(.9,1.06,NORTH-SOUTH))
