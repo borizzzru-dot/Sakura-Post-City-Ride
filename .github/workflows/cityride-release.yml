@@ -1,0 +1,57 @@
+name: City Ride signed APK publication
+on:
+  push:
+    branches: [ops/cityride-release-v110]
+permissions:
+  actions: read
+  contents: write
+concurrency: cityride-release-110
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: 88c818961b1c1afa86521e4718a7a22d98e3ad2d
+      SHA: 954c144a13e61b9551abc934f54aa21f9fd8ef8b35224e4febd93f6829b3b12b
+      CERT: b72a39c27aa0c5447018e513c152dadb36d2040ec5885936ead87fbb0ac049f5
+      FILE: Sakura-Post-3D-v1.1.0.apk
+    steps:
+      - name: Require source and both signed device tests
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/git/ref/heads/candidate/cityride-standalone-v110 --jq .object.sha)" = "$SOURCE"
+          verify_run(){
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg sha "$2" '.head_sha==$sha and .conclusion=="success"'
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" | jq -e --arg n "$3" '[.jobs[]|select(.conclusion=="success")|.name] | contains([($n+" (30)"),($n+" (36)")])'
+          }
+          verify_run 52914486876 "$SOURCE" emulator-qa
+          verify_run 52914942309 8d3aaf2724cb474435bcaa1f9c2d324a51cb823b coexist
+          gh run download 52914942309 --repo "$GITHUB_REPOSITORY" -n signed-cityride -D build
+          cd build
+          echo "$SHA  $FILE" | sha256sum -c -
+          sha256sum -c Sakura-Post-3D-v1.1.0.sha256
+          jq -e --arg cert "$CERT" --arg sha "$SHA" --arg src "$SOURCE" '.source_commit==$src and .sha256==$sha and .certificate_sha256==$cert and .package=="ru.borizzzru.sakurapost.cityride" and .classification=="stable-owner-key" and .debuggable==false' Sakura-Post-3D-v1.1.0.json
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs "$FILE" | grep -F "certificate SHA-256 digest: $CERT"
+      - name: Publish new version without replacing 1.0.0
+        run: |
+          set -euo pipefail
+          cd build
+          cat > notes.md <<'NOTES'
+          **Отдельная установка для Android.** Выберите файл **Sakura-Post-3D-v1.1.0.apk**. Версия 1.1.0 получила собственное имя пакета и новый сертификат. Она устанавливается рядом с 1.0.0, а не поверх неё. Старую игру не удаляйте: её сохранения остаются в ней. Новое приключение начинается с нуля.
+
+          • Самокат вместо мотороллера, обновлённая 3D-модель Сакуры, анимация отталкивания.
+          • Город 480 × 380 м, 51 адрес, жители, рынок, набережная и маяк.
+          • Четыре главы на русском языке, сохранение по ходу маршрута, коллекция марок, праздничные фонари и свободные поездки.
+
+          Проверено на эмуляторах Android 11 и 16: совместная установка с 1.0.0, запуск, поездка, управление, пауза, возвращение в игру и перезапуск. Это не заменяет проверку производительности на физическом телефоне.
+          NOTES
+          echo >>notes.md
+          echo "SHA-256 APK: $SHA" >>notes.md
+          gh release create v1.1.0 "$FILE" Sakura-Post-3D-v1.1.0.sha256 Sakura-Post-3D-v1.1.0.json --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --latest --title "Sakura Post 3D 1.1.0 — Дорога к празднику" --notes-file notes.md
+      - name: Verify actual public download
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.1.0/$FILE" -o public.apk
+          echo "$SHA  public.apk" | sha256sum -c -
+          gh release view v1.1.0 --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft --jq '{url,isDraft,files:[.assets[]|{name,size,digest}]}'
