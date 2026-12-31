@@ -1,0 +1,85 @@
+name: City Ride signed APK verification
+on:
+  push:
+    branches: [verify/cityride-v110]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch exact non-debug Godot export
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 52914486876 --repo "$GITHUB_REPOSITORY" -n sakura-android-UNSIGNED-production-not-installable -D build
+      - name: Verify public release APK and pinned signer
+        env:
+          SAKURA_ANDROID_CERT_SHA256: b72a39c27aa0c5447018e513c152dadb36d2040ec5885936ead87fbb0ac049f5
+        run: |
+          set -euo pipefail
+          echo "6eddd96e5718e27e2efafb2fcf6c746d9dfe286973fc484428a356b9e9ccaf6a  build/Sakura-Post-City-Ride-UNSIGNED.apk" | sha256sum -c -
+          cp build/Sakura-Post-City-Ride-UNSIGNED.apk build/Sakura-Post-3D-v1.1.0.apk
+          git apply --binary --directory=build .github/scripts/cityride-distribution.patch
+          echo "954c144a13e61b9551abc934f54aa21f9fd8ef8b35224e4febd93f6829b3b12b  build/Sakura-Post-3D-v1.1.0.apk" | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install platform-tools 'build-tools;36.1.0'
+          GITHUB_SHA=88c818961b1c1afa86521e4718a7a22d98e3ad2d python3 scripts/ci/verify_apk.py build/Sakura-Post-3D-v1.1.0.apk --mode release --package ru.borizzzru.sakurapost.cityride --version 1.1.0 --code 2 --target 36
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-cityride
+          path: build/Sakura-Post-3D-v1.1.0.*
+          retention-days: 7
+          if-no-files-found: error
+  coexist:
+    needs: signed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-cityride
+          path: build
+      - name: Set up emulator test tools
+        run: |
+          curl -fsSL --retry 3 https://github.com/borizzzru-dot/Sakura-Post-City-Ride/releases/download/v1.0.0/Sakura-Post-City-Ride-v1.0.0.apk -o build/old.apk
+          echo 'cc990f8f17ecc919f93fe4aea1bbadc9a1f9d18c68871a7541e967d93a66a72a  build/old.apk' | sha256sum -c -
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+          sudo install -m 0644 /dev/null /etc/udev/rules.d/99-kvm4all.rules
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, start and use real Android game controls
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -camera-front none -camera-back none
+          disable-animations: true
+          script: |
+            adb install build/old.apk
+            /usr/bin/python3 scripts/ci/android_smoke.py build/Sakura-Post-3D-v1.1.0.apk --package ru.borizzzru.sakurapost.cityride --mode release --output build/emulator-release
+            adb shell pm path ru.borizzzru.sakurapost | grep '^package:'
+            adb shell pm path ru.borizzzru.sakurapost.cityride | grep '^package:' 
+      - name: Retain actual device screenshots and logcat
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sakura-android-emulator-api${{ matrix.api }}
+          path: build/emulator-release/
+          if-no-files-found: ignore
+          retention-days: 7
+
