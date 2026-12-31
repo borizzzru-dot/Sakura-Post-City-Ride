@@ -10,3 +10,9 @@ dist/
 *.log
 .DS_Store
 __pycache__/
+
+# Never add Android release signing material.
+*.p12
+*.pk8
+*.pfx
+*.pem

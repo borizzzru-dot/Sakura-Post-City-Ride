@@ -30,7 +30,7 @@ elif [[ "$mode" == unsigned ]]; then
   export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
   apk=build/Sakura-Post-City-Ride-UNSIGNED.apk
   preset="Android Unsigned"
-  package=ru.borizzzru.sakurapost
+  package=ru.borizzzru.sakurapost.cityride
   flag=--export-release
 elif [[ "$mode" == release ]]; then
   # Production key may only be supplied by the trusted main dispatch job
@@ -50,7 +50,7 @@ elif [[ "$mode" == release ]]; then
   unset SAKURA_ANDROID_KEYSTORE_B64 SAKURA_ANDROID_KEYSTORE_USER SAKURA_ANDROID_KEYSTORE_PASSWORD
   apk=build/Sakura-Post-City-Ride.apk
   preset=Android
-  package=ru.borizzzru.sakurapost
+  package=ru.borizzzru.sakurapost.cityride
   flag=--export-release
 else
   echo 'Usage: export_android.sh qa|unsigned|release' >&2; exit 2

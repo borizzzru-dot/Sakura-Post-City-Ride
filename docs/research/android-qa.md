@@ -1,3 +1,7 @@
+## Установка версии 1.1.0
+
+Сборка 1.1.0 (код 2) использует отдельный пакет `ru.borizzzru.sakurapost.cityride` и собственный сертификат. APK 1.0.0 остаётся под прежним идентификатором. Первоначальная инструкция ниже относится к 1.0.0; её ожидаемый сертификат и идентификатор не применимы к параллельной установке. При проверке контролируйте совместную установку, а не замену 1.0.0.
+
 # Android build, QA and release research
 
 Verified December 29, 2026: 46 distinct primary pages, opened and inspected (19 Godot, 21 Android, 4 GitHub, Creative Commons, Poly Haven). Redirects counted once; inaccessible guessed URLs excluded. This is one portion of the project's larger 127-source research, not 46 independent website domains. Technical summaries are paraphrased; build and hardware claims require actual tests.
